@@ -54,6 +54,9 @@ Then click the EDGEdeck icon in the activity bar and follow the **Set up** group
 | Pick a **version** | One row per mod; the version cell is a dropdown of what is in the library, plus Get x.y from Nexus when there is a newer file. |
 | **Patch day** | The Frameworks header says "game updated to 2.31" when the game changed since the last deploy, and EDGEdeck checks the frameworks on Nexus once for that version. |
 | **Deploy** | Hardlinks the enabled mods into the game, writes the load order, prepares REDmod packages, records a manifest. |
+| **Deploy** or **Undeploy** one mod | The first button on a mod's row, or its right-click menu: puts only that mod in the game, or takes only it out. Other mods' changes keep waiting. |
+| A deployed file **changed in the game folder** | Deploy asks before touching it: keep your change (taken into the library) or put the mod's file back. With several, **Keep all** and **Put all back** answer them at once. |
+| **Update all** | One question listing every mod with a newer file on Nexus or GitHub, then each is updated. A free Nexus account downloads one file at a time and gets the file pages for the rest; Premium downloads them all at once. The notification shows the speed and has Cancel. |
 | **Run game** | Starts Cyberpunk 2077 with `-modded`, through Steam for a Steam install and from the exe otherwise. Deploys the changes waiting first. The play button in the Mods view's title bar, or Run game on the EDGEdeck page. |
 | **Rename** | A name of your own for a mod in EDGEdeck, for all its versions and the ones that come later. Right-click a mod, or F2. Files and the game do not change. |
 | **Remove** | Deletes the mod from the library. Deployed files come out on the next deploy. |
