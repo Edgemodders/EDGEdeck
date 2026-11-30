@@ -109,7 +109,7 @@ The same verbs are MCP tools: `node dist/mcp.js --library <folder> --game <folde
 - **M0 Decide.** Name, repository, the word list, the extension scaffold.
 - **M1 Library.** Add from archives and folders, the library layout, hardlink deploy with manifest and undo, changes made outside EDGEdeck, Vortex detection and import. Done.
 - **M2 Kinds.** Frameworks group with game version check, REDmod packages, file and archive conflicts with reorder. Done.
-- **M3 Nexus.** Sign in (OAuth with PKCE in the browser once Nexus assigns the client id, a pasted key until then and as a choice always), mod metadata, updates, nxm links. Done.
+- **M3 Nexus.** Sign in with a pasted personal key (browser sign-in with OAuth and PKCE is built but needs a client id from Nexus, not pursued for now), mod metadata, updates, nxm links. Done.
 - **M4 Loop.** Install and test a REDcode project with one click: EDGEdeck's side is done, with an API that REDcode's Install calls; the REDcode side is in that repo. REDnode packages as a mod kind since 0.20.0.
 - **M5 Share.** Loadouts, the `edgedeck` CLI and the MCP server (on npm since 0.26.4). On the VS Code Marketplace and Open VSX since 0.26.0. Done.
 - **M6 Setup.** Move library and Get the frameworks shipped in 0.29.0, with Update all. Getting a Nexus mod's requirements comes after Nexus's requests are met.
