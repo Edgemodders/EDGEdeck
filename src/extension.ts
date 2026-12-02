@@ -23,7 +23,8 @@ import { lineFile, lineName, lineOfFile, newestInLine, onlyLine, otherLineFiles,
 import { cleanChoices, hasFomod, PageColumnsKey } from "./pageColumns";
 import { childName, gatherGroups, groupOfFamily, groupToggle, pageGroups, setFamiliesOn, type PageGroup } from "./pageGroups";
 import { checkFrameworks, frameworkDetail, frameworkSummary, type FrameworkCheck } from "./frameworks";
-import { FrameworkSources, frameworkStates, latestFrameworkRelease, missingFrameworks, type FrameworkRelease, type FrameworkSource, type FrameworkState } from "./frameworkGet";
+import { FrameworkSources, frameworkFamily, frameworkStates, latestFrameworkRelease, missingFrameworks, type FrameworkRelease, type FrameworkSource, type FrameworkState } from "./frameworkGet";
+import { loadRequirements, needsCount, needsOf, refreshRequirements, saveRequirements, walkRequirements, walkSummary, type RequirementsCache, type Walk, type WalkItem } from "./requirements";
 import { ModsPage, type PageMessage, type PageRow } from "./modsPage";
 import { addSection, deleteSection, moveGroupInSection, moveInSection, moveSection, placeGroupNextTo, placeNextTo, putInSection, renameSection, sectionNameOf, sectionNameProblem, sectionsOf, setSectionOn } from "./sections";
 import { formatBytes, forgetSizes, librarySize, modSize } from "./sizes";
@@ -174,6 +175,7 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
       if (mod) await checkUpdatesCommand(false, [mod]);
     })),
     vscode.commands.registerCommand("edgedeck.updateMod", (node: ModNode) => run(() => checkAndUpdateCommand(modOf(node)))),
+    vscode.commands.registerCommand("edgedeck.checkRequirements", (node?: ModNode) => run(() => checkRequirementsCommand(modOf(node ?? tree.selection[0])))),
     vscode.commands.registerCommand("edgedeck.nexusAddLink", () => run(nexusAddLinkCommand)),
     vscode.commands.registerCommand("edgedeck.nexusHandleLinks", () => run(nexusHandleLinksCommand).then(() => refreshSetup(true))),
     vscode.commands.registerCommand("edgedeck.nexusReleaseLinks", () => run(nexusReleaseLinksCommand).then(() => refreshSetup(true))),
@@ -532,6 +534,7 @@ function reload(): void {
     void vscode.window.showErrorMessage(`EDGEdeck could not open the library at ${libraryPath}. See the log.`);
   }
   bridgeExe = findBridge(settings().bridgePath, extensionRoot) ?? installedBridge(storageDir) ?? "";
+  reloadRequirements();
   try {
     state.vortexMods = listVortexMods(gamePath, settings().vortexStaging || undefined).length;
   } catch (err) {
@@ -551,6 +554,7 @@ function reload(): void {
   watchLibrary(libraryPath, gamePath);
   void run(maybeCheckUpdates);
   void run(maybeCheckBridge);
+  void run(maybeCheckRequirements);
 }
 
 // ---- Add to REDcode project: a mod's files, or any .archive, into the open REDcode project ------
@@ -951,6 +955,9 @@ function statusFor(mod: ModInfo, withUpdate = true): string {
   const parts = [modStatus(library, settings().gamePath, mod, state.plan, readManifest(settings().gamePath), state.changes)];
   const up = withUpdate ? familyUpdate(library, mod) : undefined;
   if (up) parts.push(`update ${up} available`);
+  // The page shows these two as links of their own.
+  const needs = withUpdate ? needsFor(mod) : 0;
+  if (needs) parts.push(`needs ${needs} mod${needs === 1 ? "" : "s"}`);
   const a = state.archive;
   if (a && mod.enabled) {
     const lost = a.lost.get(mod.id) ?? 0;
@@ -1053,6 +1060,7 @@ function detailData(mod: ModInfo) {
     update: library ? familyUpdate(library, mod) : undefined,
     review: library ? familyOf(library, mod).mods.find((m) => m.fomod?.pending)?.fomod?.pending?.version : undefined,
     versions: library ? familyOf(library, mod).mods.map((m) => ({ id: m.id, version: m.version, enabled: m.enabled })) : [],
+    needs: library ? needsOf(library, requirementsCache, mod.source.modId, settings().gamePath) : undefined,
     page: (() => {
       const g = library ? groupOfFamily(pageGroups(families(library)), familyKey(mod)) : undefined;
       return g ? { name: g.name, files: g.families.map((f) => ({ id: f.active.id, name: childName(g, f), enabled: f.on })) } : undefined;
@@ -1117,6 +1125,7 @@ function pageRow(fam: Family, manifestMods: Set<string>, viewed?: { mod: ModInfo
     changed: state.changes.some((c) => c.entry.mod === mod.id && c.kind === "changed"),
     conflicts: p ? p.conflicts.filter((c) => c.winner === mod.id || c.losers.includes(mod.id)).length : 0,
     update: fam.update?.version,
+    needs: needsFor(mod, viewed ? viewed.enabled : mod.enabled),
     nexusId: fam.nexusId,
     // Another loadout than the active one: the game is not its business here.
     oneMod: viewed ? undefined : oneModAction(mod),
@@ -1371,6 +1380,9 @@ async function pageAction(m: PageMessage): Promise<void> {
       break;
     case "checkUpdate":
       await checkUpdatesCommand(false, [mod]);
+      break;
+    case "requirements":
+      await checkRequirementsCommand(mod);
       break;
     case "deployOne":
       await deployOrUndeployCommand(mod);
@@ -1901,6 +1913,9 @@ async function detailAction(action: string, id: string): Promise<void> {
       break;
     case "reviewFomod":
       await reviewFomodCommand(mod.id);
+      break;
+    case "requirements":
+      await checkRequirementsCommand(mod);
       break;
   }
 }
@@ -3144,6 +3159,298 @@ async function checkUpdatesCommandWork(quiet: boolean, only?: ModInfo[]): Promis
   }
 }
 
+// ---- requirements: what a Nexus mod needs, walked and got for you (requirements.ts) ----------------
+
+/** What Nexus said each mod needs (requirements.json), read again before each walk: the CLI writes it too. */
+let requirementsCache: RequirementsCache = { version: 1, mods: {} };
+/** Nexus ids being got as requirements: their arrival starts no walk of its own (the walk covered them). */
+const requirementsUnderWay = new Set<number>();
+/** Told the Nexus id each time a file of that page comes into the library, or was there already. */
+const nexusArrivals = new Set<(modId: number) => void>();
+
+function requirementsOn(): boolean {
+  return vscode.workspace.getConfiguration("edgedeck").get<boolean>("checkRequirements", true);
+}
+
+function reloadRequirements(): void {
+  requirementsCache = library ? loadRequirements(library.root) : { version: 1, mods: {} };
+}
+
+function saveRequirementsCache(): void {
+  if (!library) return;
+  try {
+    saveRequirements(library.root, requirementsCache);
+  } catch (err) {
+    log.appendLine(`Could not write requirements.json: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+/** "needs 2 mods": the mod's own Nexus requirements that are missing from the library or off, while it is on. */
+function needsFor(mod: ModInfo, on = mod.enabled): number {
+  return library && on && mod.source.modId ? needsCount(library, requirementsCache, mod, settings().gamePath) : 0;
+}
+
+function nexusArrived(modId: number): void {
+  for (const f of [...nexusArrivals]) f(modId);
+}
+
+/** Resolves true when a file of this Nexus page comes into the library, false on Cancel. */
+function arrival(modId: number, token: vscode.CancellationToken): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (ok: boolean): void => {
+      nexusArrivals.delete(listener);
+      sub.dispose();
+      resolve(ok);
+    };
+    const listener = (id: number): void => {
+      if (id === modId) done(true);
+    };
+    nexusArrivals.add(listener);
+    const sub = token.onCancellationRequested(() => done(false));
+  });
+}
+
+/** After a Nexus mod came in from a link or an update: what it needs, quietly unless something is missing. */
+async function requirementsAfterAdd(mod: ModInfo): Promise<void> {
+  if (!requirementsOn() || !mod.source.modId || requirementsUnderWay.has(mod.source.modId)) return;
+  await checkRequirementsCommand(mod, false);
+}
+
+/** Once per reload: Nexus is asked about the mods that are on and whose requirements are a day old or unknown. */
+async function maybeCheckRequirements(): Promise<void> {
+  if (!requirementsOn() || !library) return;
+  const ids = families(library).filter((f) => f.on && f.nexusId).map((f) => f.nexusId!);
+  if (!ids.length) return;
+  reloadRequirements();
+  try {
+    const asked = await refreshRequirements(requirementsCache, ids, { version: extensionVersion });
+    if (!asked) return;
+    saveRequirementsCache();
+    log.appendLine(`Requirements: asked Nexus about ${asked} mod${asked === 1 ? "" : "s"}`);
+    refresh();
+  } catch (err) {
+    log.appendLine(`Requirements: Nexus could not be asked (${err instanceof Error ? err.message : String(err)}); trying again on the next start`);
+  }
+}
+
+/**
+ * Check requirements: walks what a mod needs down every level (fresh from Nexus when `explicit`) and,
+ * when anything is missing or off, offers to get it. Quiet when nothing is, unless asked.
+ */
+async function checkRequirementsCommand(mod: ModInfo | undefined, explicit = true): Promise<void> {
+  if (!mod || !library) return;
+  const modId = mod.source.modId;
+  const name = familyOf(library, mod).name;
+  if (!modId) {
+    if (explicit) void vscode.window.showInformationMessage(`${name} has no Nexus id, so Nexus cannot say what it needs. Mods added from a Nexus link, or imported from Vortex, have one.`);
+    return;
+  }
+  reloadRequirements();
+  let walk: Walk;
+  try {
+    walk = await vscode.window.withProgress({ location: explicit ? vscode.ProgressLocation.Notification : vscode.ProgressLocation.Window, title: `Asking Nexus what ${name} needs` }, () =>
+      walkRequirements(library!, requirementsCache, [modId], settings().gamePath, { force: explicit, version: extensionVersion }),
+    );
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    log.appendLine(`Requirements of ${name}: Nexus could not be asked (${why})`);
+    if (explicit) throw new Error(`Nexus could not say what ${name} needs: ${why}`);
+    return;
+  }
+  saveRequirementsCache();
+  const summary = walkSummary(name, walk);
+  log.appendLine(`Requirements of ${name} (Nexus ${modId}): ${walk.asked} asked of Nexus; ${summary || "nothing missing"}`);
+  refresh();
+  if (walk.unknown.includes(modId)) {
+    if (explicit) void vscode.window.showInformationMessage(`Nexus does not know ${name} (Nexus mod ${modId}): its page may be hidden or removed.`);
+    return;
+  }
+  if (!summary) {
+    if (explicit) void vscode.window.showInformationMessage(`${name} has everything it needs.`);
+    return;
+  }
+  await offerRequirements(name, walk);
+}
+
+/** The one message: what is missing or off, and Get them, Choose..., Not now. */
+async function offerRequirements(name: string, walk: Walk): Promise<void> {
+  const summary = walkSummary(name, walk);
+  const items = walk.items;
+  if (!items.length) {
+    // Only things to get by hand, or an expansion the game lacks.
+    const url = walk.outside.find((o) => o.url)?.url;
+    const a = await vscode.window.showWarningMessage(summary, ...(url ? ["Open the link"] : []));
+    if (a && url) void vscode.env.openExternal(vscode.Uri.parse(url));
+    return;
+  }
+  const missing = items.filter((i) => i.state === "missing").length;
+  const get = missing ? (items.length === 1 ? "Get it" : "Get them") : items.length === 1 ? "Turn it on" : "Turn them on";
+  const a = await vscode.window.showWarningMessage(summary, get, ...(items.length > 1 ? ["Choose..."] : []), "Not now");
+  if (!a || a === "Not now") return;
+  let chosen = items;
+  if (a === "Choose...") {
+    const nameOfId = (id: number): string => walk.tree.get(id)?.name ?? `Nexus mod ${id}`;
+    const picked = await vscode.window.showQuickPick(
+      items.map((i) => ({
+        label: i.name,
+        description: i.state === "off" ? "in the library, off: turned on" : FrameworkSources.some((f) => f.nexusId === i.modId) ? "framework, from GitHub" : "from Nexus",
+        detail: `Needed by ${nameOfId(i.neededBy)}${i.notes ? `: ${i.notes}` : ""}`,
+        picked: true,
+        item: i,
+      })),
+      { canPickMany: true, title: `What ${name} needs`, placeHolder: "Ticked ones come into the library, on. Nothing reaches the game until you deploy." },
+    );
+    if (!picked?.length) return;
+    chosen = picked.map((p) => p.item);
+  }
+  await getRequirements(name, chosen);
+}
+
+/** getRequirements, one at a time (`single`): a second start while it runs gets a short notice instead. */
+const getRequirements = single("requirements", "Requirements are already being fetched.", getRequirementsWork);
+
+/**
+ * Brings the chosen requirements in, on: one that is off is turned on, a framework comes from its
+ * GitHub release, anything else from Nexus (requirementsFromNexus). Nothing is deployed.
+ */
+async function getRequirementsWork(forName: string, items: WalkItem[]): Promise<void> {
+  if (!library) return;
+  const added: string[] = [];
+  let left: WalkItem[] = [];
+  for (const i of items) requirementsUnderWay.add(i.modId);
+  try {
+    for (const i of items.filter((x) => x.state === "off")) {
+      const fam = families(library).find((f) => f.key === i.family);
+      if (!fam || fam.on) continue;
+      fam.active.enabled = true;
+      saveMod(library, fam.active);
+      log.appendLine(`${fam.name}: on (${forName} needs it)`);
+      added.push(`${fam.name} (turned on)`);
+    }
+    const nexus: WalkItem[] = [];
+    const frameworks = items.filter((x) => x.state === "missing" && FrameworkSources.some((f) => f.nexusId === x.modId));
+    if (frameworks.length) {
+      const temp = fs.mkdtempSync(path.join(os.tmpdir(), "edgedeck-requirements-"));
+      try {
+        await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Getting the frameworks from GitHub" }, async (progress) => {
+          for (const i of frameworks) {
+            const fw = FrameworkSources.find((f) => f.nexusId === i.modId)!;
+            progress.report({ message: fw.name });
+            try {
+              const release = await latestFrameworkRelease(fw);
+              const mod = await addFrameworkRelease(fw, release, frameworkFamily(library!, fw), temp);
+              if (mod) added.push(`${mod.name} ${mod.version}`);
+            } catch (err) {
+              if (err instanceof ExtensionReplacedError) throw err;
+              log.appendLine(`Requirements: ${fw.name} from GitHub did not work (${err instanceof Error ? err.message : String(err)}); trying Nexus`);
+              nexus.push(i);
+            }
+          }
+        });
+      } finally {
+        logTempLeft(temp);
+      }
+    }
+    nexus.push(...items.filter((x) => x.state === "missing" && !frameworks.includes(x)));
+    if (nexus.length) left = await requirementsFromNexus(nexus, added);
+  } finally {
+    for (const i of items) requirementsUnderWay.delete(i.modId);
+    refresh();
+    void refreshSetup();
+  }
+  const notYet = left.length ? ` Not in the library yet: ${left.map((i) => i.name).join(", ")}.` : "";
+  if (added.length) offerDeploy(`${forName}'s requirements: ${added.join(", ")}.${notYet}`);
+  else if (left.length) void vscode.window.showWarningMessage(`None of ${forName}'s requirements came in.${notYet} Check requirements on ${forName} tries again.`, "Show log").then((a) => a && log.show(true));
+}
+
+/**
+ * Requirements from Nexus: each mod's newest main file (asked when it has several). A Premium account
+ * downloads them straight away; a free one goes through the site's Mod manager download button, one
+ * page at a time (requirementsByPage). Returns the ones that did not come in.
+ */
+async function requirementsFromNexus(items: WalkItem[], added: string[]): Promise<WalkItem[]> {
+  const client = await nexusClient(true);
+  if (!client) return items;
+  const left: WalkItem[] = [];
+  const targets: { item: WalkItem; fileId: number }[] = [];
+  for (const i of items) {
+    try {
+      const files = await client.files(i.modId);
+      const mains = files.files.filter((f) => f.category_name === "MAIN").sort((a, b) => b.uploaded_timestamp - a.uploaded_timestamp);
+      let file = mains.length === 1 ? mains[0] : undefined;
+      if (mains.length > 1) {
+        const pick = await vscode.window.showQuickPick(
+          mains.map((f) => ({ label: f.name, description: f.version, detail: `${formatBytes(f.size_kb * 1024)}, ${new Date(f.uploaded_timestamp * 1000).toLocaleDateString()}`, file: f })),
+          { title: `${i.name} has ${mains.length} main files on Nexus`, placeHolder: `Which one does ${i.name} come as? Escape skips it.`, ignoreFocusOut: true },
+        );
+        if (!pick) {
+          left.push(i);
+          continue;
+        }
+        file = pick.file;
+      }
+      file ??= newestFile(files);
+      if (!file) throw new Error("Nexus lists no file for it");
+      targets.push({ item: i, fileId: file.file_id });
+    } catch (err) {
+      log.appendLine(`Requirements: ${i.name} (Nexus ${i.modId}): ${err instanceof Error ? err.message : String(err)}`);
+      left.push(i);
+    }
+  }
+  if (!targets.length) return left;
+  await knowPremium(client);
+  const byPage: typeof targets = [];
+  if (globalState.get<boolean>(NexusPremiumKey) === true) {
+    for (const t of targets) {
+      if (byPage.length) {
+        byPage.push(t);
+        continue;
+      }
+      try {
+        await fetchFromNexus(t.item.modId, t.fileId, undefined, undefined, true);
+        added.push(t.item.name);
+      } catch (err) {
+        if (err instanceof PremiumError) byPage.push(t);
+        else if (err instanceof ExtensionReplacedError) throw err;
+        else {
+          if (!(err instanceof DownloadCancelled || err instanceof AlreadyUnderWay)) log.appendLine(`Requirements: ${t.item.name}: ${err instanceof Error ? err.message : String(err)}`);
+          left.push(t.item);
+        }
+      }
+    }
+  } else byPage.push(...targets);
+  if (byPage.length) left.push(...(await requirementsByPage(byPage, added)));
+  return left;
+}
+
+/**
+ * For a free Nexus account: opens each file's Mod manager download page in turn and waits for its
+ * link to bring the file in, then moves on. Cancel stops the rest; what came in stays.
+ */
+async function requirementsByPage(targets: { item: WalkItem; fileId: number }[], added: string[]): Promise<WalkItem[]> {
+  const handler = describeHandler(await currentNxmHandler());
+  if (!/edgedeck/i.test(handler)) {
+    void vscode.window
+      .showWarningMessage(`Nexus gives direct downloads to Premium members only, so each requirement comes through the "Mod manager download" button on its page. ${handler} handles those links right now; let EDGEdeck handle them, then Check requirements again.`, "Handle download links")
+      .then((a) => a && run(nexusHandleLinksCommand).then(() => refreshSetup(true)));
+    return targets.map((t) => t.item);
+  }
+  const left: WalkItem[] = [];
+  await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Requirements", cancellable: true }, async (progress, token) => {
+    for (const [n, t] of targets.entries()) {
+      progress.report({ message: `${n + 1} of ${targets.length}: ${t.item.name}. Press "Mod manager download" on the page that opened.` });
+      void vscode.env.openExternal(vscode.Uri.parse(`${modPageUrl(t.item.modId)}?tab=files&file_id=${t.fileId}&nmm=1`));
+      if (!(await arrival(t.item.modId, token))) {
+        left.push(...targets.slice(n).map((x) => x.item));
+        log.appendLine(`Requirements: cancelled; not got: ${targets.slice(n).map((x) => x.item.name).join(", ")}`);
+        return;
+      }
+      added.push(t.item.name);
+    }
+  });
+  return left;
+}
+
 async function nexusAddLinkCommand(): Promise<void> {
   const link = await vscode.window.showInputBox({ title: "Add from a Nexus link", prompt: "Paste an nxm:// link (from the Mod manager download button) or a mod page link", ignoreFocusOut: true });
   if (!link?.trim()) return;
@@ -3203,6 +3510,7 @@ async function fetchFromNexusWork(modId: number, fileId: number, key?: string, e
     if (again) {
       activateVersion(library, again);
       refresh();
+      nexusArrived(modId);
     }
     return;
   }
@@ -3210,6 +3518,7 @@ async function fetchFromNexusWork(modId: number, fileId: number, key?: string, e
     const r = activateVersion(library, same);
     log.appendLine(`${same.name} ${same.version} is already in the library (${same.id}); made it the active version`);
     refresh();
+    nexusArrived(modId);
     if (!quiet) void vscode.window.showInformationMessage(`${info.name} ${same.version} is already in the library${r.previous.id === same.id ? "." : " and is now the active version."}`);
     return;
   }
@@ -3278,6 +3587,9 @@ async function fetchFromNexusWork(modId: number, fileId: number, key?: string, e
     refresh();
     if (!quiet) offerDeploy(`${added.name} ${added.version} added in place of ${r.previous.version}${r.on ? "" : " (the mod is off)"}.`);
   }
+  nexusArrived(modId);
+  // From a link or one mod's Update: what it needs. Update all and requirements being got stay quiet.
+  if (!quiet) void run(() => requirementsAfterAdd(added));
 }
 
 /**

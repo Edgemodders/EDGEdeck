@@ -957,7 +957,7 @@ console.log("changes: ok");
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(root, "dist", "mcp.js"), "--library", libRoot, "--game", game], stderr: "pipe" }));
   const tools = (await client.listTools()).tools;
   const names = tools.map((t) => t.name).sort();
-  for (const n of ["edgedeck_add", "edgedeck_changes", "edgedeck_conflicts", "edgedeck_deploy", "edgedeck_list", "edgedeck_loadout", "edgedeck_mod", "edgedeck_move", "edgedeck_pending", "edgedeck_remove", "edgedeck_turn", "edgedeck_undo", "edgedeck_vortex"]) assert.ok(names.includes(n), `tool ${n} missing from ${names.join(", ")}`);
+  for (const n of ["edgedeck_add", "edgedeck_changes", "edgedeck_conflicts", "edgedeck_deploy", "edgedeck_list", "edgedeck_loadout", "edgedeck_mod", "edgedeck_move", "edgedeck_pending", "edgedeck_remove", "edgedeck_requirements", "edgedeck_turn", "edgedeck_undo", "edgedeck_vortex"]) assert.ok(names.includes(n), `tool ${n} missing from ${names.join(", ")}`);
   // Claude Code asks the player before these, in every permission mode; no other tool asks.
   const asking = tools.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name).sort();
   assert.deepEqual(asking, ["edgedeck_deploy", "edgedeck_remove", "edgedeck_undo"]);
@@ -1577,6 +1577,98 @@ console.log("undo: ok");
   const rs = limited.find((s) => s.source.name === "redscript");
   assert.ok(!rs.release && /limit/.test(rs.error) && rs.wanted);
   console.log("get the frameworks: ok");
+}
+
+// Requirements: walked down every level against a fake Nexus API v2, stopping at what the library has
+// on, following what is off or missing, each mod once; the cache; and the command line over HTTP.
+{
+  const rl = core.loadLibrary(path.join(tmp, "req-lib"), game);
+  const placed = (to) => {
+    const from = path.join(tmp, "req-src", to);
+    write(from, "x");
+    return [{ from, to }];
+  };
+  // RED4ext added by hand (known by its file), Codeware imported and off, AMM itself from Nexus.
+  core.addMod(rl, placed("red4ext/RED4ext.dll"), { name: "RED4ext", version: "1.30.0", source: { type: "folder" } });
+  const cw = core.addMod(rl, placed("red4ext/plugins/Codeware/Codeware.dll"), { name: "Codeware", version: "1.20.5", source: { type: "vortex", modId: 7780 }, enabled: false });
+  const amm = core.addMod(rl, placed("bin/x64/plugins/cyber_engine_tweaks/mods/AppearanceMenuMod/init.lua"), { name: "AMM", version: "2.12", source: { type: "nexus", modId: 790 } });
+  const node = (modId, modName, extra = {}) => ({ modId: String(modId), modName, gameId: "3333", notes: "", externalRequirement: false, url: "", ...extra });
+  const nexusMods = {
+    790: { name: "AMM - Appearance Menu Mod", needs: [node(4198, "ArchiveXL"), node(7780, "Codeware"), node(107, "Cyber Engine Tweaks"), node(35126, "Appearance Runtime Plugin"), node(0, "A guide", { externalRequirement: true, url: "https://example.com/guide" })], dlc: [] },
+    4198: { name: "ArchiveXL", needs: [node(2380, "RED4ext")], dlc: [] },
+    7780: { name: "Codeware", needs: [node(2380, "RED4ext")], dlc: [] },
+    107: { name: "Cyber Engine Tweaks", needs: [], dlc: [] },
+    35126: { name: "Appearance Runtime Plugin", needs: [node(2380, "RED4ext"), node(0, "CET (old)", { externalRequirement: true, url: "https://www.nexusmods.com/cyberpunk2077/mods/107?tab=files" })], dlc: [] },
+    2380: { name: "RED4ext", needs: [], dlc: [] },
+    // A loop: each needs the other.
+    501: { name: "Loop A", needs: [node(502, "Loop B")], dlc: [{ gameExpansion: { name: "Phantom Liberty" } }] },
+    502: { name: "Loop B", needs: [node(501, "Loop A")], dlc: [] },
+  };
+  const requests = [];
+  const answer = (query) => {
+    const ids = [...query.matchAll(/mod\(modId: "(\d+)"/g)].map((m) => Number(m[1]));
+    requests.push(ids);
+    // As Nexus does: one unknown mod in a request, and the whole answer is errors with no data.
+    if (ids.some((id) => !nexusMods[id])) return { errors: ids.filter((id) => !nexusMods[id]).map((id) => ({ message: "Mod not found", path: [`m${id}`], extensions: { code: "NOT_FOUND" } })), data: null };
+    return { data: Object.fromEntries(ids.map((id) => [`m${id}`, { modId: id, name: nexusMods[id].name, modRequirements: { nexusRequirements: { nodes: nexusMods[id].needs }, dlcRequirements: nexusMods[id].dlc } }])) };
+  };
+  const fakeNexus = async (_url, init) => ({ ok: true, status: 200, json: async () => answer(JSON.parse(init.body).query) });
+  const cache = core.loadRequirements(rl.root);
+  const walk = await core.walkRequirements(rl, cache, [790], game, { fetchImpl: fakeNexus });
+  assert.deepEqual(requests, [[790], [4198, 7780, 107, 35126]], "one request per level; RED4ext is on, so not asked; CET's link is CET, already seen");
+  assert.deepEqual(walk.items.map((i) => [i.name, i.state]), [["ArchiveXL", "missing"], ["Codeware", "off"], ["Cyber Engine Tweaks", "missing"], ["Appearance Runtime Plugin", "missing"]]);
+  assert.equal(walk.items.find((i) => i.name === "Codeware").family, core.familyKey(cw));
+  assert.deepEqual(walk.outside.map((o) => o.name), ["A guide"], "a link to a Nexus page is that Nexus mod, not a link outside");
+  assert.equal(
+    core.walkSummary("AMM", walk),
+    "AMM needs 3 mods you don't have: ArchiveXL, Cyber Engine Tweaks and Appearance Runtime Plugin. Codeware is in the library but off. A guide is not on Nexus: get it by hand (https://example.com/guide).",
+  );
+  assert.ok(core.walkText(rl, walk).includes("    - RED4ext (Nexus 2380): on"), core.walkText(rl, walk));
+  // The row: AMM's own requirements missing or off, from the cache alone.
+  assert.equal(core.needsCount(rl, cache, amm, game), 4);
+  assert.deepEqual(core.needsOf(rl, cache, 790, game).needs.map((n) => n.state), ["missing", "off", "missing", "missing", "outside"]);
+  // Kept for a day: the same walk asks nothing; Check requirements (force) asks again.
+  core.saveRequirements(rl.root, cache);
+  const again = await core.walkRequirements(rl, core.loadRequirements(rl.root), [790], game, { fetchImpl: fakeNexus });
+  assert.equal(again.asked, 0);
+  assert.equal((await core.walkRequirements(rl, cache, [790], game, { fetchImpl: fakeNexus, force: true })).asked, 5);
+  // Codeware turned on and CET present: Codeware is followed no more, only what is still missing stays.
+  cw.enabled = true;
+  core.saveMod(rl, cw);
+  core.addMod(rl, placed("bin/x64/plugins/cyber_engine_tweaks.asi"), { name: "CET", version: "1.38.0", source: { type: "github", modId: 107 } });
+  assert.deepEqual((await core.walkRequirements(rl, cache, [790], game, { fetchImpl: fakeNexus })).items.map((i) => i.name), ["ArchiveXL", "Appearance Runtime Plugin"]);
+  assert.equal(core.needsCount(rl, cache, amm, game), 2);
+  // A loop ends; an unknown mod in a request is asked again alone; Phantom Liberty by the game folder.
+  requests.length = 0;
+  const loop = await core.walkRequirements(rl, cache, [501, 999], game, { fetchImpl: fakeNexus });
+  assert.deepEqual(loop.items.map((i) => i.name), ["Loop B"]);
+  assert.deepEqual(loop.unknown, [999]);
+  assert.deepEqual(requests, [[501, 999], [501], [999], [502]]);
+  assert.deepEqual(loop.dlc, [{ name: "Phantom Liberty", have: false, neededBy: 501 }]);
+  write(path.join(game, "archive", "pc", "ep1", "ep1_1_nightcity.archive"), "x");
+  assert.equal(core.hasPhantomLiberty(game), true);
+  fs.rmSync(path.join(game, "archive", "pc", "ep1"), { recursive: true });
+  assert.ok(core.walkSummary("Loop A", loop).includes("It needs Phantom Liberty, which this game folder doesn't have."));
+  // The command line, over HTTP to a fake Nexus (EDGEDECK_NEXUS_GRAPHQL), fills the cache.
+  const http = require("node:http");
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(answer(JSON.parse(body).query)));
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const { execFile } = require("node:child_process");
+  const out = await new Promise((resolve, reject) =>
+    execFile(process.execPath, [path.join(root, "bin", "edgedeck.mjs"), "--library", path.join(tmp, "req-cli"), "--game", game, "requirements", "790", "--json"], { env: { ...process.env, EDGEDECK_NEXUS_GRAPHQL: `http://127.0.0.1:${server.address().port}/v2/graphql` }, encoding: "utf8" }, (err, stdout, stderr) => (err ? reject(new Error(`${err.message}\n${stderr}`)) : resolve(stdout))),
+  );
+  server.close();
+  const cli = JSON.parse(out);
+  assert.deepEqual(cli.missing.map((m) => m.modId), [2380, 4198, 7780, 107, 35126], "an empty library: everything, RED4ext first");
+  assert.ok(fs.existsSync(path.join(tmp, "req-cli", "requirements.json")), "the command line keeps what it learned");
+  console.log("requirements: ok");
 }
 
 // Vortex's staging folder found where the user named it, or where Vortex's manifest says, or not at all.

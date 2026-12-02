@@ -29,7 +29,8 @@ Mods are named by id (see edgedeck_list). The list's order matters: the mod high
 Turning a mod on or off, adding, removing, moving and loading a loadout change only the library; nothing touches the game until edgedeck_deploy. Say so when you change something, and offer to deploy.
 edgedeck_deploy and edgedeck_undo write to the game folder; ask the player before running them unless they asked for exactly that.
 Frameworks (RED4ext, CET, redscript, ArchiveXL, TweakXL, Codeware, ...) are mods with the "framework" kind and most other mods need them. After a game patch, edgedeck_list's frameworks line says "game updated to ..." and which have updates.
-Conflicts inside .archive files are seen only by the EDGEdeck extension with REDbridge; edgedeck_conflicts covers file paths.`;
+Conflicts inside .archive files are seen only by the EDGEdeck extension with REDbridge; edgedeck_conflicts covers file paths.
+edgedeck_requirements says what a Nexus mod needs and what the library lacks; a mod that is in the library but off can be turned on with edgedeck_turn.`;
 
 function run(fn: () => Verb | Promise<Verb>) {
   return async () => {
@@ -203,6 +204,17 @@ server.registerTool(
     inputSchema: { action: z.enum(["save", "load", "list"]), name: z.string().optional().describe("The loadout's name, for save and load") },
   },
   ({ action, name }) => run(() => verbs.loadout(session(), action, name))(),
+);
+
+server.registerTool(
+  "edgedeck_requirements",
+  {
+    title: "What a mod needs",
+    description: "The mods a Nexus mod needs, down every level, as Nexus lists them, and whether the library has each one on, off or not at all; also links outside Nexus and Phantom Liberty. Changes nothing in the library. To get the missing ones, the player uses Check requirements in the EDGEdeck extension, which downloads them (Nexus downloads for free accounts need the site's button).",
+    inputSchema: { id: z.string().describe("A mod id from edgedeck_list, or a Nexus mod id") },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  ({ id }) => run(() => verbs.requirements(session(), id, version))(),
 );
 
 server.registerTool(

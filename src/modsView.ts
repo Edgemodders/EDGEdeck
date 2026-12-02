@@ -27,7 +27,7 @@ export interface SetupStep {
  * and deployed, dim when it is off.
  */
 export function statusColor(status: string, enabled: boolean): string {
-  if (status.includes("conflict") || status.includes("changed in game folder")) return "editorWarning.foreground";
+  if (status.includes("conflict") || status.includes("changed in game folder") || /needs \d+ mods?/.test(status)) return "editorWarning.foreground";
   if (/not deployed yet|deploy again|still deployed/.test(status)) return "edgedeck.pending";
   if (!enabled) return "disabledForeground";
   return /update .+ available/.test(status) ? "edgedeck.update" : "edgedeck.accent";

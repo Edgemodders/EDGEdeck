@@ -33,6 +33,7 @@ Tools:
 | `edgedeck_undo` | Take everything EDGEdeck deployed out again, putting backups back |
 | `edgedeck_changes` | Deployed files changed or missing in the game folder since |
 | `edgedeck_conflicts` | Files two enabled mods both have, and who wins |
+| `edgedeck_requirements` | What a Nexus mod needs, down every level, as Nexus lists it, and whether the library has each on, off or not at all (no Nexus key needed; changes nothing) |
 | `edgedeck_loadout` | Save, switch to (load) or list loadouts |
 | `edgedeck_vortex` | List and import the mods Vortex has for the game (Vortex is not changed) |
 
@@ -44,7 +45,7 @@ Nothing touches the game folder until `edgedeck_deploy` or `edgedeck_undo`; the 
 npx -p @edgemodders/edgedeck-mcp edgedeck list
 ```
 
-or, installed with `npm i -g @edgemodders/edgedeck-mcp`, just `edgedeck list`. Commands: `list`, `mod`, `add`, `install-project`, `on`, `off`, `up`, `down`, `rename`, `remove`, `pending`, `deploy`, `undo`, `changes`, `conflicts`, `loadout save|load|list`, `vortex list|import`, `mcp`. Options `--library`, `--game`, and `--json` for machine output.
+or, installed with `npm i -g @edgemodders/edgedeck-mcp`, just `edgedeck list`. Commands: `list`, `mod`, `add`, `install-project`, `on`, `off`, `up`, `down`, `rename`, `remove`, `pending`, `deploy`, `undo`, `changes`, `conflicts`, `requirements`, `loadout save|load|list`, `vortex list|import`, `mcp`. Options `--library`, `--game`, and `--json` for machine output.
 
 ## More
 

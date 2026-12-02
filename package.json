@@ -334,6 +334,12 @@
         "icon": "$(arrow-circle-up)"
       },
       {
+        "command": "edgedeck.checkRequirements",
+        "title": "Check requirements",
+        "category": "EDGEdeck",
+        "icon": "$(checklist)"
+      },
+      {
         "command": "edgedeck.showChanges",
         "title": "Show pending changes",
         "category": "EDGEdeck"
@@ -614,6 +620,11 @@
           "group": "0_update@2"
         },
         {
+          "command": "edgedeck.checkRequirements",
+          "when": "view == edgedeck.mods && viewItem == modNexus",
+          "group": "0_update@3"
+        },
+        {
           "command": "edgedeck.addToProject",
           "when": "view == edgedeck.mods && viewItem =~ /^mod(Nexus)?$/ && edgedeck.projectOpen",
           "group": "1_open@2"
@@ -697,6 +708,10 @@
         {
           "command": "edgedeck.updateMod",
           "when": "false"
+        },
+        {
+          "command": "edgedeck.checkRequirements",
+          "when": "false"
         }
       ],
       "explorer/context": [
@@ -754,6 +769,11 @@
           "type": "boolean",
           "default": true,
           "description": "Ask Nexus Mods once a day whether the mods with a Nexus id have a newer file. Needs you signed in (EDGEdeck: Nexus: sign in)."
+        },
+        "edgedeck.checkRequirements": {
+          "type": "boolean",
+          "default": true,
+          "description": "Ask Nexus Mods what a mod needs after it comes in from Nexus, and once a day for the mods that are on, so a mod missing another one says \"needs 2 mods\". Needs no sign-in. Off: only Check requirements asks."
         },
         "edgedeck.nexusClientId": {
           "type": "string",

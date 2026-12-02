@@ -16,7 +16,9 @@ import { findGame, gameRunning, gameVersion, isGameFolder } from "./game";
 import { addMod, defaultLibraryPath, keepDownload, loadLibrary, modFolder, moveMod, removeMod, saveLibrary, saveMod, type Library, type ModInfo } from "./library";
 import { activeLoadout, importLoadout, listLoadouts, makeActive, saveLoadout } from "./loadouts";
 import { installProject, sameNameMod, type BesideHow } from "./project";
+import { modPageUrl } from "./nexus";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
+import { loadRequirements, saveRequirements, walkRequirements, walkSummary, walkText } from "./requirements";
 import { formatBytes, librarySize, modSize } from "./sizes";
 import { importFromVortex, listVortexMods } from "./vortex";
 
@@ -294,6 +296,34 @@ export const verbs = {
     const active = activeLoadout(s.lib);
     const l = listLoadouts(s.libraryRoot);
     return { data: { loadouts: l, active }, text: l.map((x) => `${x.name === active ? "*" : " "} ${x.name.padEnd(24)} ${String(x.on).padStart(3)} on  ${x.file}`).join("\n") || "no loadouts" };
+  },
+
+  /**
+   * What a mod needs, down every level, from Nexus (no key needed), and what the library has of
+   * each. Changes nothing but the requirements cache. `id` is a mod id or a Nexus mod id.
+   */
+  async requirements(s: Session, id: string, version?: string): Promise<Verb> {
+    const mod = s.lib.mods.find((m) => m.id === id);
+    const modId = mod?.source.modId ?? (/^\d+$/.test(id) ? Number(id) : undefined);
+    if (!modId) throw new Error(mod ? `${id} has no Nexus id, so Nexus cannot say what it needs` : `no mod with id ${id}; see list (a Nexus mod id works too)`);
+    const cache = loadRequirements(s.libraryRoot);
+    const walk = await walkRequirements(s.lib, cache, [modId], s.game, { force: true, version });
+    saveRequirements(s.libraryRoot, cache);
+    const name = mod?.name ?? walk.roots[0]?.name ?? `Nexus mod ${modId}`;
+    const summary = walkSummary(name, walk);
+    const data = {
+      modId,
+      name,
+      missing: walk.items.filter((i) => i.state === "missing").map((i) => ({ modId: i.modId, name: i.name, neededBy: i.neededBy, page: modPageUrl(i.modId) })),
+      off: walk.items.filter((i) => i.state === "off").map((i) => ({ modId: i.modId, name: i.name, neededBy: i.neededBy })),
+      outside: walk.outside,
+      dlc: walk.dlc,
+      unknown: walk.unknown,
+      tree: Object.fromEntries([...walk.tree].map(([k, v]) => [k, { name: v.name, needs: v.nexus.map((q) => (q.external ? { name: q.name, url: q.url } : { modId: q.modId, name: q.name })), dlc: v.dlc }])),
+    };
+    const tail = summary || (walk.unknown.includes(modId) ? "Nexus does not know this mod." : `${name} has everything it needs.`);
+    const getHint = walk.items.some((i) => i.state === "missing") ? " Mods not in the library come from Nexus: in the EDGEdeck extension, Check requirements gets them (the frameworks from GitHub)." : "";
+    return { data, text: `${walkText(s.lib, walk)}\n${tail}${getHint}` };
   },
 
   vortex(s: Session, action: "list" | "import", staging?: string): Verb {

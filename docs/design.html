@@ -117,7 +117,7 @@ footer li { margin-bottom: 3px; letter-spacing: 0; text-transform: none; }
 <body>
 
 <div class="bar"><div class="wrap">
-  <a class="home" href="./"><span class="dot"></span><b>EDGEDECK</b> / DESIGN DOC / DRAFT 0.7</a>
+  <a class="home" href="./"><span class="dot"></span><b>EDGEDECK</b> / DESIGN DOC / DRAFT 0.8</a>
   <span>VS CODE EXTENSION &middot; CYBERPUNK 2077 ONLY</span>
   <nav>
     <a href="#goal">Goal</a><a href="#game">The game</a><a href="#vortex">Vortex</a><a href="#ui">UI</a><a href="#arch">Architecture</a><a href="#kinds">Mod kinds</a><a href="#conflicts">Conflicts</a><a href="#nexus">Nexus</a><a href="#loop">REDcode loop</a><a href="#risks">Risks</a><a href="#next">Next</a><a href="#roadmap">Roadmap</a>
@@ -127,7 +127,7 @@ footer li { margin-bottom: 3px; letter-spacing: 0; text-transform: none; }
 <div class="wrap">
 
 <header class="hero">
-  <div class="eyebrow">// Design draft 0.7, status 2026-11-15</div>
+  <div class="eyebrow">// Design draft 0.8, status 2026-12-02</div>
   <h1>EDGE<span>deck</span></h1>
   <p class="lede">A mod manager for Cyberpunk 2077 that lives inside REDcode and VS Code. One list of mods, four verbs, no jargon. It keeps a library of mods outside the game folder, deploys the ones you turn on, and shows you the conflicts Vortex cannot see because it can read inside the archives.</p>
   <div class="meta">
@@ -424,7 +424,17 @@ deployed.json                     <span class="c">// mirror of &lt;game&gt;\edge
   </table></div>
   <p>A framework counts as present when the library has its family (Nexus id) or a mod with its files. If a release's asset name changes and no asset matches, EDGEdeck says so and opens the Nexus page instead. Anonymous GitHub calls allow 60 an hour, which six frameworks never reach.</p>
 
-  <h3>Requirements, walked for you</h3>
+  <h3>Requirements, walked for you <span class="tag y">Built 2026-12-02, for 0.35.0</span></h3>
+  <p>Built as below, with these changes from the plan (the owner said go ahead on 2026-12-02, with the Nexus contact dropped, so no conditions from it apply). The API answered without a key again on 2026-12-02.</p>
+  <ul>
+    <li>The cache is <code>requirements.json</code> at the library root, by Nexus id, not <code>mod.json</code>: requirements belong to a page, not to a version or a file.</li>
+    <li>One request per <em>level</em> of the walk, every mod of the level in it (aliases, up to 40). Nexus answers a request naming an unknown mod with no data at all, so that request is asked again one mod at a time.</li>
+    <li>An "outside Nexus" requirement whose link is a Cyberpunk mod page on Nexus is that Nexus mod (NIGHT CITY ALIVE lists CET and RED4ext that way). A mod not in the library goes by its own Nexus name, not the author's label for it.</li>
+    <li>A requirement in the library but off is offered too: <strong>Get them</strong> turns it on (<strong>Turn them on</strong> when that is all).</li>
+    <li>"needs 2 mods" counts the mod's own requirements (one level) missing or off, while the mod is on; it shows in yellow, with a <strong>Needs mods</strong> filter on the page. The mods that are on are asked about once a day (stale entries only), with the setting <code>edgedeck.checkRequirements</code> (on) for that and the check after a download; off, only Check requirements asks.</li>
+    <li>Phantom Liberty counts as present when <code>archive/pc/ep1</code> holds archives (unverified on a game without it).</li>
+    <li>Update all stays quiet: only a download from a link and one mod's Update start a walk.</li>
+  </ul>
   <div class="grid g2">
     <div class="panel"><div class="label">The data</div>
       <p>Nexus's API v2 (GraphQL at <code>api.nexusmods.com/v2/graphql</code>) gives each mod's requirements: <code>mod.modRequirements.nexusRequirements</code> with the mod id, name, notes and whether it lives outside Nexus (<code>externalRequirement</code>, <code>url</code>), plus <code>dlcRequirements</code> for Phantom Liberty. It needs no key (checked 2026-10-22). Requirements are per mod, not per file, and each requirement has its own, so EDGEdeck walks the tree: Appearance Menu Mod needs ArchiveXL, Codeware, CET and Appearance Runtime Plugin, and three of those need RED4ext, which is six mods over two levels.</p></div>
@@ -490,7 +500,7 @@ deployed.json                     <span class="c">// mirror of &lt;game&gt;\edge
       <p>Save and load a list as a loadout file. <code>edgedeck</code> CLI on npm over the same core. MCP tools beside REDbridge's. Publish to Open VSX and the Marketplace.</p></div></div>
     <div class="phase"><div class="n">M6<small>SETUP</small></div><div>
       <h3>Frameworks, requirements, the library</h3>
-      <p>Agreed 2026-10-22; Get the frameworks and Move library shipped in 0.29.0. Get the frameworks from their GitHub releases in one click. Walk a Nexus mod's requirements and get the missing ones, automatically for Premium, one click per file for free members. Move library, and a Set up step when the library and the game are on different drives. See <a href="#next">Next</a>.</p></div></div>
+      <p>Agreed 2026-10-22; Get the frameworks and Move library shipped in 0.29.0; requirements built 2026-12-02 for 0.35.0, hand tests waiting. Get the frameworks from their GitHub releases in one click. Walk a Nexus mod's requirements and get the missing ones, automatically for Premium, one click per file for free members. Move library, and a Set up step when the library and the game are on different drives. See <a href="#next">Next</a>.</p></div></div>
   </div>
 </section>
 

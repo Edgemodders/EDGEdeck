@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 import type { ArchiveConflictSummary } from "./conflicts";
 import type { Plan } from "./deploy";
 import type { ModInfo } from "./library";
+import type { Need } from "./requirements";
 
 export interface DetailData {
   mod: ModInfo;
@@ -25,6 +26,34 @@ export interface DetailData {
   page?: { name: string; files: { id: string; name: string; enabled: boolean }[] };
   /** Bytes per file and in all. */
   size: { total: number; files: Map<string, number> };
+  /** What Nexus last said this mod needs (requirements.ts); undefined without a Nexus id, no `checked` before the first check. */
+  needs?: { checked?: string; needs: Need[]; unknown?: boolean };
+}
+
+const NeedWords: Record<Need["state"], [string, string]> = {
+  on: ["ok", "on"],
+  off: ["warn", "in the library, off"],
+  missing: ["warn", "not in the library"],
+  outside: ["dim", "not on Nexus: get it by hand"],
+  dlc: ["ok", "in the game"],
+  dlcMissing: ["warn", "not in this game folder"],
+};
+
+function needsSection(d: DetailData): string {
+  const n = d.needs;
+  if (!n) return "";
+  const button = `<div class="bar"><button data-action="requirements" title="Ask Nexus what it needs, down every level, and get what is missing">Check requirements</button></div>`;
+  if (n.unknown) return `<h2>Needs</h2><p class="dim">Nexus does not know this mod's page (checked ${esc((n.checked ?? "").slice(0, 10))}): it may be hidden or removed.</p>${button}`;
+  if (!n.checked) return `<h2>Needs</h2><p class="dim">Not checked yet.</p>${button}`;
+  if (!n.needs.length) return `<h2>Needs</h2><p class="dim">Nothing else, as Nexus listed it on ${esc(n.checked.slice(0, 10))}.</p>${button}`;
+  const rows = n.needs
+    .map((x) => {
+      const [cls, word] = NeedWords[x.state];
+      const name = x.url ? `<a href="${esc(x.url)}">${esc(x.name)}</a>` : esc(x.name);
+      return `<tr><td>${name}${x.notes ? `<div class="dim">${esc(x.notes)}</div>` : ""}</td><td class="${cls}">${x.state === "on" || x.state === "dlc" ? "&#10003; " : ""}${word}</td></tr>`;
+    })
+    .join("");
+  return `<h2>Needs</h2><table><thead><tr><th>Mod</th><th>Here</th></tr></thead><tbody>${rows}</tbody></table><p class="dim">As Nexus listed it on ${esc(n.checked.slice(0, 10))}. Check requirements also looks at what these need in turn.</p>${button}`;
 }
 
 function fmt(n: number): string {
@@ -156,6 +185,7 @@ ${nexusLine}
   ${update ? `<button data-action="update" title="Download it from Nexus and put it in this mod's place">Update to ${esc(update)}</button>` : ""}
   <button data-action="remove" class="danger">Remove</button>
 </div>
+${needsSection(d)}
 <h2>Conflicts by file path</h2>
 ${fileConflictRows ? `<table><thead><tr><th>File</th><th>Who wins</th></tr></thead><tbody>${fileConflictRows}</tbody></table>` : `<p class="dim">No other enabled mod deploys the same file paths.</p>`}
 <h2>Conflicts inside archives</h2>

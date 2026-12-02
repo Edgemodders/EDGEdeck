@@ -13,6 +13,15 @@ How to keep it:
 
 ## Unreleased
 
+**New**
+
+- Requirements: after a mod comes in from Nexus (a Mod manager download, or Update), EDGEdeck asks Nexus what it needs, and what those need in turn, and says what your library lacks: "AMM needs 3 mods you don't have: ArchiveXL, Cyber Engine Tweaks and Appearance Runtime Plugin." **Get them** brings them in, on; **Choose...** picks some; **Not now** leaves it. A requirement that is in the library but off is turned on. Nothing reaches the game until you deploy. Asking Nexus needs no sign-in.
+- Getting requirements: the frameworks (RED4ext, CET, redscript, ArchiveXL, TweakXL, Codeware) come from their GitHub releases, as Get the frameworks does. Other mods come from Nexus as their newest main file, and you pick one when a mod has several. A Premium account downloads them all at once. A free account goes through the site's Mod manager download button: EDGEdeck opens each page in turn and moves on when its download arrives. Cancel stops the rest, and what came in stays.
+- **Check requirements** on any mod with a Nexus id, in its right-click menu, in its details and from its status on the EDGEdeck page, for mods added before this existed.
+- A mod that is on and lacks a requirement says "needs 2 mods" in yellow; on the EDGEdeck page the words are a link, and the **Needs mods** filter lists them. Its details have a Needs list with a tick for each one you have. Links outside Nexus are listed to get by hand, and Phantom Liberty is checked against the game folder.
+- The mods that are on are asked about once a day. The setting `edgedeck.checkRequirements` (on) turns that, and the check after a download, off; Check requirements still asks.
+- The command line's `edgedeck requirements <id>` and the assistants' `edgedeck_requirements` show what a mod needs, down every level, and what the library has of each.
+
 ## 0.34.4 (2026-11-27)
 
 <!-- nexus

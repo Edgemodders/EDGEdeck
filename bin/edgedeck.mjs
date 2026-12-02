@@ -19,6 +19,7 @@
 //   edgedeck changes                    files changed in the game folder since the deploy
 //   edgedeck pending                    what the next deploy adds, replaces, puts back or removes, and why
 //   edgedeck conflicts                  conflicts by file path (archive conflicts need the extension)
+//   edgedeck requirements <id>          what a mod needs, down every level, from Nexus, and what the library has (id: a mod id or a Nexus mod id)
 //   edgedeck loadout save <name> | load <name or file> | list
 //   edgedeck vortex list | import
 //   edgedeck mcp                        serve the same verbs as MCP tools over stdio
@@ -72,6 +73,10 @@ if (cmd === "mcp") {
     return j.map((c) => ({ step: c.step, group: c.group, plugins: c.plugins }));
   };
   const need = (value, what) => value ?? fail(`${cmd} needs ${what}`);
+  // For the user agent Nexus asks for; the npm package has its own package.json at the same place.
+  const ownVersion = () => {
+    try { return JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version; } catch { return undefined; }
+  };
   const usage = () => console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//")).slice(1).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
 
   try {
@@ -93,6 +98,7 @@ if (cmd === "mcp") {
       case "changes": out(v.changes(s)); break;
       case "pending": out(v.pending(s)); break;
       case "conflicts": out(v.conflicts(s)); break;
+      case "requirements": out(await v.requirements(s, need(rest[0], "a mod id or a Nexus mod id"), ownVersion())); break;
       case "loadout": out(v.loadout(s, rest[0] === "save" || rest[0] === "load" ? rest[0] : "list", rest[1])); break;
       case "vortex": out(v.vortex(s, rest[0] === "import" ? "import" : "list")); break;
       default:
