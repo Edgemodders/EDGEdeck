@@ -22,6 +22,12 @@ How to keep it:
 - The mods that are on are asked about once a day. The setting `edgedeck.checkRequirements` (on) turns that, and the check after a download, off; Check requirements still asks.
 - The command line's `edgedeck requirements <id>` and the assistants' `edgedeck_requirements` show what a mod needs, down every level, and what the library has of each.
 
+**Fixed**
+
+- On the EDGEdeck page, a filter whose last mod no longer fits it (an update installed, a requirement got) left the table saying "No mod matches." with no filter lit; the page now goes back to All.
+- The loadout box on the EDGEdeck page counted the mods on as of the last window reload; it now counts them as they are.
+- A mod's details showed the date it was added, and the date Nexus was checked, in UTC, so late in the evening they said tomorrow; they now use your own date.
+
 ## 0.34.4 (2026-11-27)
 
 <!-- nexus

@@ -504,6 +504,8 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const state = Object.assign({ q: "", facet: "all", bySize: false, byDate: false, widths: null }, vscode.getState() || {});
+  // A filter whose chip is gone (its last mod solved or updated) would leave an empty table with no chip lit.
+  if (!document.querySelector('.chip[data-facet="' + state.facet + '"]')) state.facet = "all";
   // Largest first or Newest update first: one flat list across the sections, no dragging.
   const sorted = () => state.bySize || state.byDate;
   const post = (m) => vscode.postMessage(m);

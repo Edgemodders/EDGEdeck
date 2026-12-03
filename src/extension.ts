@@ -1157,7 +1157,13 @@ async function pageData() {
   return {
     rows: sections.flatMap((sec) => sec.rows),
     sections,
-    loadouts: library ? listLoadouts(library.root).map((l) => ({ name: l.name, on: l.on })) : [],
+    // The active loadout's file is written on reload; its count comes from the mods, which change at once.
+    loadouts: library
+      ? (() => {
+          const onNow = families(library).filter((f) => f.on).length;
+          return listLoadouts(library.root).map((l) => ({ name: l.name, on: l.name === active ? onNow : l.on }));
+        })()
+      : [],
     activeLoadout: active,
     viewing: pageLoadout,
     collapsed: globalState.get<string[]>(FoldedKey, []),

@@ -39,13 +39,20 @@ const NeedWords: Record<Need["state"], [string, string]> = {
   dlcMissing: ["warn", "not in this game folder"],
 };
 
+/** An ISO time as the player's own date (a UTC slice is a day off late in the evening). */
+function localDay(iso: string | undefined): string {
+  const d = new Date(iso ?? "");
+  if (isNaN(d.getTime())) return (iso ?? "").slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function needsSection(d: DetailData): string {
   const n = d.needs;
   if (!n) return "";
   const button = `<div class="bar"><button data-action="requirements" title="Ask Nexus what it needs, down every level, and get what is missing">Check requirements</button></div>`;
-  if (n.unknown) return `<h2>Needs</h2><p class="dim">Nexus does not know this mod's page (checked ${esc((n.checked ?? "").slice(0, 10))}): it may be hidden or removed.</p>${button}`;
+  if (n.unknown) return `<h2>Needs</h2><p class="dim">Nexus does not know this mod's page (checked ${esc(localDay(n.checked))}): it may be hidden or removed.</p>${button}`;
   if (!n.checked) return `<h2>Needs</h2><p class="dim">Not checked yet.</p>${button}`;
-  if (!n.needs.length) return `<h2>Needs</h2><p class="dim">Nothing else, as Nexus listed it on ${esc(n.checked.slice(0, 10))}.</p>${button}`;
+  if (!n.needs.length) return `<h2>Needs</h2><p class="dim">Nothing else, as Nexus listed it on ${esc(localDay(n.checked))}.</p>${button}`;
   const rows = n.needs
     .map((x) => {
       const [cls, word] = NeedWords[x.state];
@@ -53,7 +60,7 @@ function needsSection(d: DetailData): string {
       return `<tr><td>${name}${x.notes ? `<div class="dim">${esc(x.notes)}</div>` : ""}</td><td class="${cls}">${x.state === "on" || x.state === "dlc" ? "&#10003; " : ""}${word}</td></tr>`;
     })
     .join("");
-  return `<h2>Needs</h2><table><thead><tr><th>Mod</th><th>Here</th></tr></thead><tbody>${rows}</tbody></table><p class="dim">As Nexus listed it on ${esc(n.checked.slice(0, 10))}. Check requirements also looks at what these need in turn.</p>${button}`;
+  return `<h2>Needs</h2><table><thead><tr><th>Mod</th><th>Here</th></tr></thead><tbody>${rows}</tbody></table><p class="dim">As Nexus listed it on ${esc(localDay(n.checked))}. Check requirements also looks at what these need in turn.</p>${button}`;
 }
 
 function fmt(n: number): string {
@@ -136,7 +143,7 @@ function render(d: DetailData, csp: string): string {
         .join(", ")}. Each is a mod of its own; the page's box on the EDGEdeck page turns them all off or back on.</div>`
     : "";
   const nexusLine = mod.source.modId
-    ? `<div class="dim">Nexus mod ${mod.source.modId}${mod.nexus?.author ? ` by ${esc(mod.nexus.author)}` : ""}${mod.nexus?.checked ? `, checked ${esc(mod.nexus.checked.slice(0, 10))}` : ""}. ${update ? `<span class="warn">Version ${esc(update)} is on Nexus.</span>` : mod.nexus ? "Up to date." : "Not checked yet."}</div>${mod.nexus?.summary ? `<p class="dim">${esc(mod.nexus.summary)}</p>` : ""}`
+    ? `<div class="dim">Nexus mod ${mod.source.modId}${mod.nexus?.author ? ` by ${esc(mod.nexus.author)}` : ""}${mod.nexus?.checked ? `, checked ${esc(localDay(mod.nexus.checked))}` : ""}. ${update ? `<span class="warn">Version ${esc(update)} is on Nexus.</span>` : mod.nexus ? "Up to date." : "Not checked yet."}</div>${mod.nexus?.summary ? `<p class="dim">${esc(mod.nexus.summary)}</p>` : ""}`
     : "";
   const archiveNote = !archive
     ? `<p class="dim">${d.bridge ? "Checking archives..." : "Conflicts inside .archive files need REDbridge. Run <span class='mono'>EDGEdeck: Get REDbridge</span> once and EDGEdeck fetches it."}</p>`
@@ -169,7 +176,7 @@ details { margin: 4px 0; } summary { cursor: pointer; } ul { margin: 4px 0 8px 1
 <h1>${esc(mod.name)} <span>${esc(mod.version)}</span></h1>
 <div class="status">${esc(d.status)}${d.names.size ? "" : ""}</div>
 <div class="meta">${[...mod.kinds].sort((a, b) => (a === "framework" ? -1 : b === "framework" ? 1 : 0)).map((k) => `<span class="chip ${k === "framework" ? "on" : ""}">${k}</span>`).join("")}<span class="chip">${mod.files.length} files</span><span class="chip">${fmt(d.size.total)}</span><span class="chip ${mod.enabled ? "on" : ""}">${mod.enabled ? "on" : "off"}</span></div>
-<div class="dim">${source}. Added ${esc(mod.added.slice(0, 10))}.</div>
+<div class="dim">${source}. Added ${esc(localDay(mod.added))}.</div>
 ${versionsLine}
 ${pageLine}
 ${nexusLine}
