@@ -13,10 +13,6 @@ How to keep it:
 
 ## Unreleased
 
-**Changed**
-
-- Mods imported from Vortex arrive on, whether or not Vortex had them deployed; before, only the ones Vortex had deployed did. When two versions of one mod come in, or the library already has it, the newest is on and the others off. Nothing reaches the game until you deploy.
-
 **New**
 
 - Requirements: after a mod comes in from Nexus (a Mod manager download, or Update), EDGEdeck asks Nexus what it needs, and what those need in turn, and says what your library lacks: "AMM needs 3 mods you don't have: ArchiveXL, Cyber Engine Tweaks and Appearance Runtime Plugin." **Get them** brings them in, on; **Choose...** picks some; **Not now** leaves it. A requirement that is in the library but off is turned on. Nothing reaches the game until you deploy. Asking Nexus needs no sign-in.
@@ -26,6 +22,10 @@ How to keep it:
 - The mods that are on are asked about once a day. The setting `edgedeck.checkRequirements` (on) turns that, and the check after a download, off; Check requirements still asks.
 - A FOMOD mod's details say which installer options it was installed with, for example "Choose Your Version: Hyst EBB".
 - The command line's `edgedeck requirements <id>` and the assistants' `edgedeck_requirements` show what a mod needs, down every level, and what the library has of each.
+
+**Changed**
+
+- Mods imported from Vortex arrive on, whether or not Vortex had them deployed; before, only the ones Vortex had deployed did. When two versions of one mod come in, or the library already has it, the newest is on and the others off. Nothing reaches the game until you deploy.
 
 **Fixed**
 
