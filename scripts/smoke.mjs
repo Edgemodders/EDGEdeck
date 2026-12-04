@@ -1708,6 +1708,24 @@ console.log("undo: ok");
   // A mod known by another name than its download (Cyber Engine Tweaks ships as "CET ... - Scripting fixes").
   assert.equal(core.vortexDisplayName({ name: "CET 1.37.1 - Scripting fixes", modId: 107 }), "Cyber Engine Tweaks");
   assert.equal(core.vortexDisplayName({ name: "Flavorful", modId: 13575 }), "Flavorful", "unknown ids keep their own name");
+  // Imported mods arrive on, deployed by Vortex or not; of two versions the newest is on, the older off.
+  {
+    for (const [folder, file] of [["Gloves-501-1-0-1700000001", "a.archive"], ["Gloves-501-2-0-1700000002", "a.archive"], ["Hat-502-1-0-1700000003", "h.archive"]]) {
+      fs.mkdirSync(path.join(staging, folder, "archive", "pc", "mod"), { recursive: true });
+      fs.writeFileSync(path.join(staging, folder, "archive", "pc", "mod", file), folder);
+    }
+    const vlib = core.loadLibrary(path.join(tmp, "vortex-on-lib"), fakeGame);
+    const want = core.listVortexMods(fakeGame, staging).filter((m) => m.modId === 501 || m.modId === 502);
+    // the newer Gloves first, so the older one arrives after it
+    want.sort((a, b) => (a.version < b.version ? 1 : -1));
+    assert.equal(want.find((m) => m.modId === 502).deployed, false);
+    const r = core.importFromVortex(vlib, want);
+    const on = (id, ver) => r.added.find((m) => m.source.modId === id && m.version === ver).enabled;
+    assert.equal(on(502, "1.0"), true, "not deployed by Vortex, on all the same");
+    assert.equal(on(501, "2.0"), true, "the newest version is on");
+    assert.equal(on(501, "1.0"), false, "an older version arrives off");
+    console.log("vortex import on: ok");
+  }
   // Both ways Vortex names its folders, with versions that hold letters (real names from a staging folder).
   const parsed = (f) => core.parseVortexFolder(f);
   assert.deepEqual(parsed("Codeware-7780-1-20-5-1777845006"), { name: "Codeware", modId: 7780, version: "1.20.5" });

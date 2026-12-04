@@ -6,6 +6,8 @@ import fs from "./fsx";
 import * as path from "node:path";
 import { classify } from "./classifier";
 import { addMod, saveMod, type Library, type ModInfo } from "./library";
+// families.ts imports parseVortexFolder from here; only functions cross, called after both load.
+import { settleNewVersion } from "./families";
 import { readLevelDb } from "./leveldbRead";
 import type { StepChoice } from "./fomod";
 
@@ -247,12 +249,19 @@ export function importFromVortex(lib: Library, mods: VortexMod[]): ImportResult 
       result.skipped.push({ name: v.name, reason: "no files EDGEdeck knows where to put" });
       continue;
     }
+    // On, whatever Vortex had deployed (owner's choice, 2026-12-04): what you import is what you want.
+    // Another version of it in the library: the newest is on and the others off, so two never fight
+    // over the same files; an older one arrives off.
     const mod = addMod(lib, c.placements, {
       name: vortexDisplayName(v),
       version: v.version,
-      enabled: v.deployed,
+      enabled: true,
       source: { type: "vortex", path: v.folder, modId: v.modId },
     });
+    if (settleNewVersion(lib, mod).replaced && !mod.enabled) {
+      mod.enabled = true;
+      saveMod(lib, mod);
+    }
     result.added.push(mod);
   }
   return result;

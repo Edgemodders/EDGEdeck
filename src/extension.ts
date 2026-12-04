@@ -2305,7 +2305,7 @@ async function importVortexCommandWork(): Promise<void> {
     fresh.map((m) => {
       const shown = vortexDisplayName(m);
       const inVortex = m.vortexNames?.shown;
-      const facts = [inVortex && inVortex !== shown ? `in Vortex: ${inVortex}` : "", shown !== m.name ? m.name : "", m.modId ? `Nexus ${m.modId}` : "", `${m.files} files`, m.deployed ? "deployed by Vortex (will be on)" : "will be off"].filter(Boolean);
+      const facts = [inVortex && inVortex !== shown ? `in Vortex: ${inVortex}` : "", shown !== m.name ? m.name : "", m.modId ? `Nexus ${m.modId}` : "", `${m.files} files`, m.deployed ? "deployed by Vortex" : "not deployed by Vortex"].filter(Boolean);
       return { label: shown, description: m.version, detail: facts.join(" · "), mod: m };
     }),
     {
