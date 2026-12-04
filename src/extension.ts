@@ -44,7 +44,7 @@ import { fetchUser, needsRefresh, OAuthTokens, refreshTokens, signInWithOAuth, t
 import { currentEdgemodsHandler, currentNxmHandler, describeHandler, edgemodsCommand, EdgemodsScheme, forwarderCommand, linkFromQuery, nxmFromQuery, nxmReadError, parseNxm, readForwarder, registerEdgemodsHandler, registerNxmHandler, unregisterEdgemodsHandler, unregisterNxmHandler, UriAuthority, type LinkTarget } from "./nxm";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
 import { addToProject, classifyProject, findProjectFile, installProject, projectName, sameNameMod, syncProjects, type BesideHow, type InstallProjectResult } from "./project";
-import { importFromVortex, importVortexChoices, listVortexMods, readVortexChoices, vortexDisplayName, vortexStagingCandidates, vortexStateDir, type VortexChoices } from "./vortex";
+import { importFromVortex, importVortexChoices, listVortexMods, readVortexChoices, readVortexNames, vortexDisplayName, vortexStagingCandidates, vortexStateDir, type VortexChoices } from "./vortex";
 
 let library: Library | undefined;
 let view: ModsView;
@@ -2297,11 +2297,15 @@ async function importVortexCommandWork(): Promise<void> {
     return;
   }
   const already = mods.length - fresh.length;
+  // Vortex's own names (its list's name, the Nexus page's), so the pick list reads like Vortex's: the folder is named after the downloaded file.
+  const names = readVortexNames(vortexStateDir());
+  for (const m of fresh) m.vortexNames = names.get(path.basename(m.folder));
   const picked = await vscode.window.showQuickPick(
-    // The search reads the name, the version and the detail line, which holds the download's own name and the Nexus id.
+    // The search reads the name, the version and the detail line, which holds Vortex's name, the download's own name and the Nexus id.
     fresh.map((m) => {
       const shown = vortexDisplayName(m);
-      const facts = [shown !== m.name ? m.name : "", m.modId ? `Nexus ${m.modId}` : "", `${m.files} files`, m.deployed ? "deployed by Vortex (will be on)" : "will be off"].filter(Boolean);
+      const inVortex = m.vortexNames?.shown;
+      const facts = [inVortex && inVortex !== shown ? `in Vortex: ${inVortex}` : "", shown !== m.name ? m.name : "", m.modId ? `Nexus ${m.modId}` : "", `${m.files} files`, m.deployed ? "deployed by Vortex (will be on)" : "will be off"].filter(Boolean);
       return { label: shown, description: m.version, detail: facts.join(" · "), mod: m };
     }),
     {

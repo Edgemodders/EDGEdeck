@@ -16,6 +16,8 @@ export interface VortexMod {
   modId?: number;
   deployed: boolean;
   files: number;
+  /** Vortex's own names for it (`readVortexNames`), when its data was read. */
+  vortexNames?: VortexNames;
 }
 
 /** Vortex's default staging folder for the game, in the user's AppData. */
@@ -178,7 +180,49 @@ export const KnownModNames: Record<number, string> = {
 
 /** A Vortex mod's name for lists and search: the known name for its Nexus id, else its own. */
 export function vortexDisplayName(m: VortexMod): string {
-  return (m.modId && KnownModNames[m.modId]) || m.name;
+  return (m.modId && KnownModNames[m.modId]) || m.vortexNames?.page || m.name;
+}
+
+/** The names Vortex keeps for one of its mods: what its list shows, and the Nexus page's name. */
+export interface VortexNames {
+  /** What Vortex's mod list shows: the player's own name for it, else the Nexus file's name. */
+  shown?: string;
+  /** The Nexus page's name ("Lunxara's E3 Jackets Collection - FOMOD"). */
+  page?: string;
+}
+
+/**
+ * Vortex's own names for its Cyberpunk 2077 mods, by staging folder name, from its state database
+ * (read only). The folder is named after the downloaded file, which can differ from the page's name
+ * (owner's test 33, 2026-12-04: "ErebusEquity's Wraith Jackets" was the folder of Lunxara's E3 Jackets
+ * Collection). Empty when Vortex's data cannot be read: names are only a help.
+ */
+export function readVortexNames(stateDir: string): Map<string, VortexNames> {
+  const pre = "persistent###mods###cyberpunk2077###";
+  const out = new Map<string, VortexNames>();
+  let rows: Map<string, string>;
+  try {
+    rows = readLevelDb(stateDir, pre);
+  } catch {
+    return out;
+  }
+  const text = (key: string): string | undefined => {
+    const v = parseStored(rows.get(key));
+    return typeof v === "string" && v.trim() ? v.trim() : undefined;
+  };
+  const suffix = "###attributes###modName";
+  const ids = new Set<string>();
+  for (const key of rows.keys()) {
+    const at = key.indexOf("###attributes###", pre.length);
+    if (at > pre.length) ids.add(key.slice(pre.length, at));
+  }
+  for (const id of ids) {
+    if (id.includes("###")) continue;
+    const a = (n: string) => text(`${pre}${id}###attributes###${n}`);
+    const names: VortexNames = { shown: a("customFileName") ?? a("logicalFileName"), page: text(`${pre}${id}${suffix}`) };
+    if (names.shown || names.page) out.set(id, names);
+  }
+  return out;
 }
 
 export interface ImportResult {

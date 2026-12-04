@@ -714,6 +714,11 @@ try {
       await put("Gone-44-1-0-444", "installerChoices###options", opts("A", "A", ["x"]));
       await put("Gone-44-1-0-444", "installerChoices###type", JSON.stringify("fomod"));
       await put("Gone-44-1-0-444", "modId", JSON.stringify(44));
+      // Vortex's own names: the folder is named after the file, the list shows customFileName, modName is the page's
+      await put("Gone-44-1-0-444", "customFileName", JSON.stringify("Gone Page - FOMOD - Gone File"));
+      await put("Gone-44-1-0-444", "logicalFileName", JSON.stringify("Gone File"));
+      await put("Gone-44-1-0-444", "modName", JSON.stringify("Gone Page - FOMOD"));
+      await put("Twin A-77-3-0-1", "logicalFileName", JSON.stringify("Twin A file"));
       for (const [id, n] of [["Twin A-77-3-0-1", "A"], ["Twin B-77-3-0-2", "B"]]) {
         await put(id, "installerChoices###options", opts("S", "S", [n]));
         await put(id, "installerChoices###type", JSON.stringify("fomod"));
@@ -732,6 +737,12 @@ try {
       await put("Other-66-1-0-666", "installerChoices###type", JSON.stringify("other"));
       await db.close();
 
+      const names = core.readVortexNames(stateDir);
+      assert.deepEqual(names.get("Gone-44-1-0-444"), { shown: "Gone Page - FOMOD - Gone File", page: "Gone Page - FOMOD" });
+      assert.deepEqual(names.get("Twin A-77-3-0-1"), { shown: "Twin A file", page: undefined });
+      assert.equal(names.get("Plain-55-1-0-555"), undefined, "no names kept: none listed");
+      assert.equal(core.vortexDisplayName({ folder: "x", name: "Gone", version: "1.0", modId: 44, deployed: false, files: 1, vortexNames: names.get("Gone-44-1-0-444") }), "Gone Page - FOMOD");
+      assert.equal(core.readVortexNames(path.join(tmp, "no-vortex-here")).size, 0, "no Vortex data: no names, no error");
       const list = core.readVortexChoices(stateDir);
       assert.deepEqual(list.map((v) => v.vortexId).sort(), ["Gone-44-1-0-444", "Held Cloak-99-1-0-9", "Mine-33-1-0-333", "Nameless-12-1-0-12", "Quux Boots-22-2-0-222", "Twin A-77-3-0-1", "Twin B-77-3-0-2", "Zed Cape-11-1-0-111"]);
       assert.deepEqual(list.find((v) => v.vortexId.startsWith("Nameless")).choices, [{ step: "", group: "Core", plugins: ["Install Core"] }]);
