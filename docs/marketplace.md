@@ -21,6 +21,6 @@ Guide, docs and design: https://edgemodders.github.io/EDGEdeck/
 
 Settings: `edgedeck.gamePath` (the Cyberpunk 2077 folder) and `edgedeck.libraryPath` (where mods are kept; put it on the game's drive so deploy can use hardlinks).
 
-**Preview.** EDGEdeck is young and Windows only. Deploy, undo and the library are in daily use; Nexus downloads and REDmod deploy have had little real-world use yet. Report problems at https://github.com/Edgemodders/EDGEdeck/issues and attach the EDGEdeck log (Show log in the Mods view's menu).
+**Windows only.** Deploy, undo, the library, loadouts and Nexus downloads are in daily use; REDmod deploy has had less real-world use so far. Report problems at https://github.com/Edgemodders/EDGEdeck/issues and attach the EDGEdeck log (Show log in the Mods view's menu).
 
 EDGEdeck is part of an AI-first modding ecosystem with REDcode, REDbridge and REDnode. MIT licensed; it ships 7-Zip's 7za.exe (GNU LGPL), see ThirdPartyNotices.txt. Not affiliated with CD PROJEKT.

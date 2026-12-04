@@ -25,6 +25,7 @@ How to keep it:
 
 **Changed**
 
+- EDGEdeck is no longer marked as a preview on the VS Code Marketplace and Open VSX.
 - Mods imported from Vortex arrive on, whether or not Vortex had them deployed; before, only the ones Vortex had deployed did. When two versions of one mod come in, or the library already has it, the newest is on and the others off. Nothing reaches the game until you deploy.
 
 **Fixed**
