@@ -31,6 +31,7 @@ How to keep it:
 - Installing a FOMOD mod again with other options could fail with "EPERM: operation not permitted, rename ...", because Windows refuses to move a folder while a program reads a file in it, as a virus scanner does with files just written. EDGEdeck now waits up to about 10 seconds for it; if Windows still refuses, it says so plainly, and the mod stays as it was.
 - **Import FOMOD choices from Vortex** said a mod "is not in the library" when EDGEdeck had installed that mod itself; it now says the mod keeps the options picked in EDGEdeck. Its message also says that the choices are for the mods' next update and that the files in the library do not change.
 - **Import from Vortex** listed a mod under its downloaded file's name, which can differ from what Vortex shows ("ErebusEquity's Wraith Jackets" for Lunxara's E3 Jackets Collection), so searching for it found nothing. The list now shows the Nexus page's name and, below it, the name Vortex shows, and an imported mod takes the page's name.
+- **Import from Vortex** now brings the installer options picked in Vortex along with each FOMOD mod, so its next update installs with them; before, that took **Import FOMOD choices from Vortex** as well, which is still there for mods imported earlier.
 
 ## 0.34.4 (2026-11-27)
 

@@ -2346,9 +2346,22 @@ async function importVortexCommandWork(): Promise<void> {
   });
   for (const s of skipped) log.appendLine(`Skipped ${s.name}: ${s.reason}`);
   for (const m of added) log.appendLine(`Imported ${m.name} ${m.version} (${m.files.length} files, ${m.kinds.join(", ")})`);
+  // The installer options Vortex kept come along, so the mods' next update installs with them (owner's
+  // test 33, 2026-12-04: a second command was easy to miss). Only the mods just imported; best effort.
+  let withChoices = 0;
+  if (added.length) {
+    try {
+      const r = importVortexChoices({ ...library!, mods: added }, readVortexChoices(vortexStateDir()));
+      withChoices = r.matched.length;
+      for (const m of r.matched) log.appendLine(`FOMOD choices from Vortex: ${m.id} (${m.vortexId})`);
+    } catch (e) {
+      log.appendLine(`FOMOD choices from Vortex not read: ${(e as Error).message}`);
+    }
+  }
   refresh();
   const note = skipped.length ? ` ${skipped.length} skipped, see the log.` : "";
-  void vscode.window.showInformationMessage(`Imported ${added.length} mod${added.length === 1 ? "" : "s"} from Vortex${stopped ? ` before you stopped it (${picked.length - added.length - skipped.length} not imported)` : ""}.${note}`);
+  const options = withChoices ? ` ${withChoices === 1 ? (added.length === 1 ? "It" : "1 of them") : `${withChoices} of them`} came with the installer options picked in Vortex.` : "";
+  void vscode.window.showInformationMessage(`Imported ${added.length} mod${added.length === 1 ? "" : "s"} from Vortex${stopped ? ` before you stopped it (${picked.length - added.length - skipped.length} not imported)` : ""}.${options}${note}`);
 }
 
 async function deployCommand(): Promise<void> {
