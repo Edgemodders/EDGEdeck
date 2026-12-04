@@ -3,7 +3,7 @@
 // undo, and import from a Vortex staging folder if one exists on this machine (read-only).
 //   node scripts/smoke.mjs            after npm run build
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -148,6 +148,23 @@ const conflict = core.addMod(lib, cls("conflict", "Conflict").placements, { name
 const loose = core.addMod(lib, cls("loose", "Loose").placements, { name: "Loose", source: { type: "folder" } });
 assert.ok(fs.existsSync(path.join(libRoot, "library", "rooted", "archive", "pc", "mod", "Rooted.archive")));
 console.log("library: ok");
+
+// A folder holding a file another process has open cannot be renamed on Windows (EPERM, the FOMOD
+// reinstall's swap, owner's test 32 on 2026-12-04): renameRetrying waits until it is let go.
+{
+  const held = path.join(tmp, "held-folder");
+  fs.mkdirSync(held, { recursive: true });
+  const file = path.join(held, "new.archive");
+  fs.writeFileSync(file, "x");
+  const holder = spawn(process.execPath, ["-e", `const fs=require("fs");const fd=fs.openSync(${JSON.stringify(file)},"r");process.stdout.write("open\\n");setTimeout(()=>fs.closeSync(fd),1000);`]);
+  await new Promise((r) => holder.stdout.once("data", r));
+  assert.throws(() => fs.renameSync(held, `${held}-plain`), (e) => e.code === "EPERM" || e.code === "EACCES");
+  core.renameRetrying(held, `${held}-moved`);
+  assert.ok(fs.existsSync(path.join(`${held}-moved`, "new.archive")));
+  await new Promise((r) => (holder.exitCode !== null ? r() : holder.once("exit", r)));
+  assert.throws(() => core.renameRetrying(path.join(tmp, "no-such-folder"), path.join(tmp, "x"), []), (e) => e.code === "ENOENT");
+  console.log("rename while held: ok");
+}
 
 // Plan: Bare and Conflict both ship CoolMod.archive; Bare is earlier in the order so it wins.
 let p = core.plan(lib, game);

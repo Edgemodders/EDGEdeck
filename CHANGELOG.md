@@ -27,6 +27,7 @@ How to keep it:
 - On the EDGEdeck page, a filter whose last mod no longer fits it (an update installed, a requirement got) left the table saying "No mod matches." with no filter lit; the page now goes back to All.
 - The loadout box on the EDGEdeck page counted the mods on as of the last window reload; it now counts them as they are.
 - A mod's details showed the date it was added, and the date Nexus was checked, in UTC, so late in the evening they said tomorrow; they now use your own date.
+- Installing a FOMOD mod again with other options could fail with "EPERM: operation not permitted, rename ...", because Windows refuses to move a folder while a program reads a file in it, as a virus scanner does with files just written. EDGEdeck now waits up to about 10 seconds for it; if Windows still refuses, it says so plainly, and the mod stays as it was.
 
 ## 0.34.4 (2026-11-27)
 

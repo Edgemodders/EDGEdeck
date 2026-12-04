@@ -196,6 +196,40 @@ export function addMod(lib: Library, placements: Placement[], opts: AddOptions):
   return mod;
 }
 
+const InUse = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+/** Whether an error is Windows refusing because something has the file or folder open. */
+export function inUseError(err: unknown): boolean {
+  return InUse.has((err as NodeJS.ErrnoException)?.code ?? "");
+}
+
+/**
+ * renameSync, waiting while Windows holds something in the way: a virus scanner or the search indexer
+ * reads files just written for a moment, and a folder holding an open file cannot be renamed. About 10 s
+ * in all, then the last error is thrown. Synchronous, so a swap stays one step.
+ */
+export function renameRetrying(from: string, to: string, waits = [50, 100, 200, 400, 800, 1500, 2500, 4500]): void {
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (e) {
+      if (!inUseError(e) || i >= waits.length) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waits[i]);
+    }
+  }
+}
+
+/** A folder swap Windows refused even after waiting, said plainly: nothing changed. */
+function swapRefused(name: string, err: unknown): Error {
+  if (!inUseError(err)) return err as Error;
+  const e = new Error(
+    `Windows would not let EDGEdeck put the new files of ${name} in place: a program had a file in its library folder open (a virus scanner or the search indexer reading the new files, or another window's EDGEdeck or REDcode). Nothing changed; the mod is as it was. Try again in a moment.`,
+  );
+  (e as NodeJS.ErrnoException).code = (err as NodeJS.ErrnoException).code;
+  return e;
+}
+
 /**
  * Puts a copy of `from` at `dest` as a new file. Never writes into the file already there: with
  * hardlink deploy, that file is the game folder's too, and the game would change without a deploy.
@@ -205,7 +239,7 @@ export function copyAsNewFile(from: string, dest: string): void {
   const temp = `${dest}.new-${process.pid}-${Date.now().toString(36)}`;
   fs.copyFileSync(from, temp);
   try {
-    fs.renameSync(temp, dest);
+    renameRetrying(temp, dest);
   } catch (e) {
     fs.rmSync(temp, { force: true });
     throw e;
@@ -255,17 +289,18 @@ export function replaceModFiles(lib: Library, mod: ModInfo, placements: Placemen
     throw e;
   }
   try {
-    fs.renameSync(dir, aside);
+    renameRetrying(dir, aside);
   } catch (e) {
-    fs.rmSync(fresh, { recursive: true, force: true });
-    throw e;
+    try { fs.rmSync(fresh, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 }); } catch { /* left behind */ }
+    throw swapRefused(mod.name, e);
   }
   try {
-    fs.renameSync(fresh, dir);
+    renameRetrying(fresh, dir);
   } catch (e) {
-    fs.renameSync(aside, dir);
-    fs.rmSync(fresh, { recursive: true, force: true });
-    throw e;
+    renameRetrying(aside, dir);
+    // A leftover .new- folder is skipped by the loader; the error worth showing is the swap's.
+    try { fs.rmSync(fresh, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 }); } catch { /* left behind */ }
+    throw swapRefused(mod.name, e);
   }
   mod.files = next.files;
   mod.kinds = next.kinds;
