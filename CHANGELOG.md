@@ -29,6 +29,7 @@ How to keep it:
 - The loadout box on the EDGEdeck page counted the mods on as of the last window reload; it now counts them as they are.
 - A mod's details showed the date it was added, and the date Nexus was checked, in UTC, so late in the evening they said tomorrow; they now use your own date.
 - Installing a FOMOD mod again with other options could fail with "EPERM: operation not permitted, rename ...", because Windows refuses to move a folder while a program reads a file in it, as a virus scanner does with files just written. EDGEdeck now waits up to about 10 seconds for it; if Windows still refuses, it says so plainly, and the mod stays as it was.
+- **Import FOMOD choices from Vortex** said a mod "is not in the library" when EDGEdeck had installed that mod itself; it now says the mod keeps the options picked in EDGEdeck. Its message also says that the choices are for the mods' next update and that the files in the library do not change.
 
 ## 0.34.4 (2026-11-27)
 

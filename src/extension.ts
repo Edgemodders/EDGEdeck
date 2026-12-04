@@ -3826,8 +3826,14 @@ async function importFomodChoicesCommand(): Promise<void> {
   for (const id of r.skipped) log.appendLine(`FOMOD choices kept: ${id} already has EDGEdeck choices`);
   for (const v of r.unmatched) log.appendLine(`FOMOD choices unused: ${v} has no mod here`);
   refresh();
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const said = [
+    r.matched.length ? `${n(r.matched.length, "mod brought over from Vortex has", "mods brought over from Vortex have")} Vortex's installer choices now; ${r.matched.length === 1 ? "its" : "their"} next update installs with them, without the installer window.` : "",
+    r.skipped.length ? `${n(r.skipped.length, "mod keeps the options", "mods keep the options")} picked in EDGEdeck.` : "",
+    r.unmatched.length ? `${n(r.unmatched.length, "mod Vortex installed is", "mods Vortex installed are")} not in the library; use Import from Vortex to bring ${r.unmatched.length === 1 ? "it" : "them"} over first.` : "",
+  ].filter(Boolean);
   void vscode.window.showInformationMessage(
-    `${r.matched.length} mod${r.matched.length === 1 ? "" : "s"} got their installer choices from Vortex; ${r.unmatched.length} Vortex mod${r.unmatched.length === 1 ? " is" : "s are"} not in the library; ${r.skipped.length} kept their EDGEdeck choices.`,
+    `${said.length ? said.join(" ") : "Vortex keeps no installer choices for Cyberpunk 2077 mods."} The files in the library do not change.`,
     { modal: true },
   );
 }

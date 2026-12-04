@@ -265,7 +265,9 @@ export function readVortexChoices(stateDir: string): VortexChoices[] {
     const id = Number(parseStored(rows.get(`${pre}${vortexId}###attributes###modId`)));
     const ver = parseStored(rows.get(`${pre}${vortexId}###attributes###version`));
     if (!choices.length) continue;
-    out.push({ vortexId, modId: Number.isFinite(id) && id > 0 ? id : undefined, version: typeof ver === "string" ? ver : undefined, choices });
+    // Vortex keeps the Nexus id for its downloads; else its folder name ("Name-12345-1-0-...") says it.
+    const modId = Number.isFinite(id) && id > 0 ? id : parseVortexFolder(vortexId)?.modId;
+    out.push({ vortexId, modId, version: typeof ver === "string" ? ver : undefined, choices });
   }
   return out;
 }
@@ -305,6 +307,15 @@ export function importVortexChoices(lib: Library, list: VortexChoices[]): { matc
     if (!mod.source.modId) continue;
     const fits = list.filter((x) => !used.has(x.vortexId) && x.modId === mod.source.modId && x.version !== undefined && x.version === mod.version);
     if (fits.length === 1) apply(mod, fits[0]);
+  }
+  // The same Nexus mod installed by EDGEdeck itself (not brought over from Vortex): it is in the library,
+  // and its own choices stay. Counted with the kept ones, not as missing (owner's test 33, 2026-12-04).
+  for (const v of list) {
+    if (used.has(v.vortexId) || !v.modId) continue;
+    const own = lib.mods.find((m) => m.source.modId === v.modId && m.fomod?.from === "edgedeck" && !skipped.includes(m.id));
+    if (!own) continue;
+    used.add(v.vortexId);
+    skipped.push(own.id);
   }
   return { matched, unmatched: list.filter((v) => !used.has(v.vortexId)).map((v) => v.vortexId), skipped };
 }

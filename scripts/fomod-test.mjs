@@ -713,6 +713,7 @@ try {
       await put("Mine-33-1-0-333", "installerChoices###type", JSON.stringify("fomod"));
       await put("Gone-44-1-0-444", "installerChoices###options", opts("A", "A", ["x"]));
       await put("Gone-44-1-0-444", "installerChoices###type", JSON.stringify("fomod"));
+      await put("Gone-44-1-0-444", "modId", JSON.stringify(44));
       for (const [id, n] of [["Twin A-77-3-0-1", "A"], ["Twin B-77-3-0-2", "B"]]) {
         await put(id, "installerChoices###options", opts("S", "S", [n]));
         await put(id, "installerChoices###type", JSON.stringify("fomod"));
@@ -754,6 +755,8 @@ try {
       mkMod("twin", { type: "vortex", path: "D:/moved/twin", modId: 77 }, { version: "3.0" });
       mkMod("held", { type: "vortex", path: "C:\\Staging\\Held Cloak-99-1-0-9" }, { fomod: { choices: [], configHash: "", from: "inferred", pending: { download: "D:/dl/Held Cloak-99-2-0-9.zip", version: "2.0" } } });
       mkMod("empty-one", { type: "vortex", path: "C:\\Staging\\Empty-88-1-0-8" }, { fomod: { choices: [], configHash: "", from: "inferred" } });
+      // The same Nexus mod installed by EDGEdeck itself, with its own pick: in the library, kept, not "missing" (owner's test 33)
+      mkMod("own-gone", { type: "nexus", path: "D:/dl/Gone-44-1-0-444.zip", modId: 44 }, { fomod: { choices: [{ step: "S", group: "S", plugins: ["own"] }], configHash: "h", from: "edgedeck" } });
       const modJson = (id) => JSON.parse(fs.readFileSync(path.join(core.modFolder(vlib, { id }), "mod.json"), "utf8"));
       const before = modJson("zed-cape");
       const r = core.importVortexChoices(vlib, list);
@@ -765,8 +768,9 @@ try {
       assert.deepEqual(r.matched.map((m) => m.id).sort(), ["held", "quux-boots", "zed-cape"]);
       // an update waiting for review stays waiting
       assert.deepEqual(modJson("held").fomod, { choices: [{ step: "Cut", group: "Cut", plugins: ["Long"] }], configHash: "", from: "vortex", pending: { download: "D:/dl/Held Cloak-99-2-0-9.zip", version: "2.0" } });
-      assert.deepEqual(r.skipped, ["mine"]);
-      assert.deepEqual(r.unmatched.sort(), ["Gone-44-1-0-444", "Nameless-12-1-0-12", "Twin A-77-3-0-1", "Twin B-77-3-0-2"]);
+      assert.deepEqual(r.skipped, ["mine", "own-gone"]);
+      assert.deepEqual(modJson("own-gone").fomod.choices, [{ step: "S", group: "S", plugins: ["own"] }], "EDGEdeck's own pick stays");
+      assert.deepEqual(r.unmatched.sort(), ["Nameless-12-1-0-12", "Twin A-77-3-0-1", "Twin B-77-3-0-2"]);
       const back = core.loadLibrary(vlib.root, game);
       assert.deepEqual(back.mods.find((m) => m.id === "zed-cape").fomod, { choices: [{ step: "Colour", group: "Colour", plugins: ["Red"] }], configHash: "", from: "vortex" });
       assert.equal(back.mods.find((m) => m.id === "mine").fomod.from, "edgedeck");
