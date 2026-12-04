@@ -955,9 +955,10 @@ function statusFor(mod: ModInfo, withUpdate = true): string {
   const parts = [modStatus(library, settings().gamePath, mod, state.plan, readManifest(settings().gamePath), state.changes)];
   const up = withUpdate ? familyUpdate(library, mod) : undefined;
   if (up) parts.push(`update ${up} available`);
-  // The page shows these two as links of their own.
+  // The page shows these two as links of their own. A missing requirement goes first: the side bar
+  // cuts the status short, and that is the part that says the mod likely won't work.
   const needs = withUpdate ? needsFor(mod) : 0;
-  if (needs) parts.push(`needs ${needs} mod${needs === 1 ? "" : "s"}`);
+  if (needs) parts.unshift(`needs ${needs} mod${needs === 1 ? "" : "s"}`);
   const a = state.archive;
   if (a && mod.enabled) {
     const lost = a.lost.get(mod.id) ?? 0;
@@ -965,7 +966,7 @@ function statusFor(mod: ModInfo, withUpdate = true): string {
     if (lost) parts.push(`loses ${lost} archive file${lost === 1 ? "" : "s"}`);
     if (won) parts.push(`overrides ${won} archive file${won === 1 ? "" : "s"}`);
   }
-  return parts.join(", ");
+  return parts.filter(Boolean).join(", ");
 }
 
 function updateStatus(): void {

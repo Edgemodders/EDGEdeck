@@ -46,6 +46,18 @@ function localDay(iso: string | undefined): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** What the mod's FOMOD installer was given: "Choose Your Version: Hyst EBB". A step and group of one name are said once. */
+function optionsLine(mod: ModInfo): string {
+  const choices = mod.fomod?.choices ?? [];
+  if (!choices.length) return "";
+  const from = mod.fomod?.from === "vortex" ? " (brought over from Vortex)" : mod.fomod?.from === "inferred" ? " (worked out from the files)" : "";
+  const parts = choices.map((c) => {
+    const where = c.step === c.group || !c.group ? c.step : `${c.step}, ${c.group}`;
+    return `${esc(where)}: <b>${c.plugins.length ? c.plugins.map(esc).join(", ") : "none"}</b>`;
+  });
+  return `<div class="dim">Installer options${from}: ${parts.join("; ")}. Add the same file again to pick others.</div>`;
+}
+
 function needsSection(d: DetailData): string {
   const n = d.needs;
   if (!n) return "";
@@ -180,6 +192,7 @@ details { margin: 4px 0; } summary { cursor: pointer; } ul { margin: 4px 0 8px 1
 ${versionsLine}
 ${pageLine}
 ${nexusLine}
+${optionsLine(mod)}
 <div class="bar">
   <button data-action="toggle">${mod.enabled ? "Turn off" : "Turn on"}</button>
   ${d.oneMod === "undeploy" ? `<button data-action="deployOne" title="${mod.enabled ? "Turn it off and take" : "Take"} only its files out of the game">Undeploy</button>` : `<button data-action="deployOne" title="${mod.enabled ? "Its" : "Turn it on; its"} changes go into the game now, other mods' changes keep waiting">Deploy this mod</button>`}

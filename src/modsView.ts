@@ -21,20 +21,23 @@ export interface SetupStep {
 }
 
 /**
- * A mod's icon color, as on the EDGEdeck page: yellow when something needs a look (a conflict, a file
+ * A mod's icon color, as on the EDGEdeck page: red when it is on and lacks a requirement (owner's
+ * choice, 2026-12-04: it likely won't work, and that outranks the rest), yellow when something needs a look (a conflict, a file
  * changed in the game folder), cyan while a change waits for a deploy (not deployed yet, changed, off
  * but still in the game), green when it is on with a newer file on Nexus, the accent when it is on
  * and deployed, dim when it is off.
  */
 export function statusColor(status: string, enabled: boolean): string {
-  if (status.includes("conflict") || status.includes("changed in game folder") || /needs \d+ mods?/.test(status)) return "editorWarning.foreground";
+  // A missing requirement first: the mod likely won't work in the game, whatever else waits.
+  if (/needs \d+ mods?/.test(status)) return "errorForeground";
+  if (status.includes("conflict") || status.includes("changed in game folder")) return "editorWarning.foreground";
   if (/not deployed yet|deploy again|still deployed/.test(status)) return "edgedeck.pending";
   if (!enabled) return "disabledForeground";
   return /update .+ available/.test(status) ? "edgedeck.update" : "edgedeck.accent";
 }
 
 /** The color of a row over several mods: the first of these any of them has, else on or off. */
-const ColorOrder = ["editorWarning.foreground", "edgedeck.pending", "edgedeck.update"];
+const ColorOrder = ["errorForeground", "editorWarning.foreground", "edgedeck.pending", "edgedeck.update"];
 
 const SetupIcons: Record<SetupStep["id"], string> = { game: "folder-opened", drive: "server", frameworks: "layers", bridge: "cloud-download", nexus: "account", links: "link", edgemodsLinks: "link", vortex: "archive" };
 
