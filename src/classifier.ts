@@ -229,7 +229,11 @@ export function classify(root: string, modName: string): Classification {
     if (base.endsWith(".archive.xl")) placements.push({ from: f, to: `archive/pc/mod/${path.basename(f)}`, kind: "xl" });
     else if (ext === ".archive") placements.push({ from: f, to: `archive/pc/mod/${path.basename(f)}`, kind: "archive" });
     else if (ext === ".reds") placements.push({ from: f, to: `r6/scripts/${parent}/${path.basename(f)}`, kind: "reds" });
-    else if (ext === ".yaml" || ext === ".yml" || ext === ".tweak") placements.push({ from: f, to: `r6/tweaks/${parent}/${path.basename(f)}`, kind: "tweak" });
+    // EDGEquest's story files are not tweaks, and TweakXL reads every .yaml in r6/tweaks (#18).
+    else if (/\.(quest|happening)\.ya?ml$/.test(base)) {
+      unplaced.push(rel);
+      continue;
+    } else if (ext === ".yaml" || ext === ".yml" || ext === ".tweak") placements.push({ from: f, to: `r6/tweaks/${parent}/${path.basename(f)}`, kind: "tweak" });
     else if (ext === ".asi") placements.push({ from: f, to: `bin/x64/plugins/${path.basename(f)}`, kind: "asi" });
     else if (FrameworkFiles.has(base)) placements.push({ from: f, to: `bin/x64/${path.basename(f)}`, kind: "framework" });
     else if (ext === ".dll") placements.push({ from: f, to: `red4ext/plugins/${parent}/${path.basename(f)}`, kind: "red4ext" });

@@ -15,7 +15,7 @@ import { checkFrameworks, frameworkSummary } from "./frameworks";
 import { findGame, gameRunning, gameVersion, isGameFolder } from "./game";
 import { addMod, defaultLibraryPath, keepDownload, loadLibrary, modFolder, moveMod, removeMod, saveLibrary, saveMod, type Library, type ModInfo } from "./library";
 import { activeLoadout, importLoadout, listLoadouts, makeActive, saveLoadout } from "./loadouts";
-import { installProject, sameNameMod, type BesideHow } from "./project";
+import { findProjectFile, installProject, sameNameMod, type BesideHow } from "./project";
 import { modPageUrl } from "./nexus";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
 import { loadRequirements, saveRequirements, walkRequirements, walkSummary, walkText } from "./requirements";
@@ -158,6 +158,12 @@ export const verbs = {
   async add(s: Session, source: string, name?: string, option?: string, fomodChoices?: StepChoice[]): Promise<Verb> {
     if (!fs.existsSync(source)) throw new Error(`${source} does not exist`);
     const isFile = fs.statSync(source).isFile();
+    // A project folder deploys its packed output, not its sources and test builds (#18).
+    const projectFile = isFile ? undefined : findProjectFile(source);
+    if (projectFile) {
+      const r = this.installProject(s, projectFile);
+      return { data: { ...(r.data as object), asProject: projectFile }, text: `${path.basename(source)} is a project (${path.basename(projectFile)}), so its packed output was installed: ${r.text}` };
+    }
     const modName = name ?? path.basename(source, isFile ? path.extname(source) : "");
     let folder = source;
     let temp: string | undefined;

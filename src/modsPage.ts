@@ -244,7 +244,7 @@ export function renderPage(d: PageData, csp: string): string {
       { m: { action: "moveUp", id: r.id }, icon: "up", title: r.group ? "Move up: wins conflicts against the file above" : "Move up: wins conflicts against the mod above", off: first },
       { m: { action: "moveDown", id: r.id }, icon: "down", title: "Move down", off: last },
       { m: { action: "pickSection", id: r.id }, icon: "section", title: r.group ? "Put this page's files in a section" : "Put in a section" },
-      { m: { action: "open", id: r.id }, icon: "folder", title: "Open its library folder" },
+      { m: { action: "open", id: r.id }, icon: "folder", title: "Reveal in File Explorer" },
       // A mod without an update or not from Nexus keeps a blank slot, so the icons line up down the column.
       { m: { action: "checkUpdate", id: r.id }, icon: "check", title: r.nexusId ? "Check Nexus for a newer file of this mod" : "", cls: r.nexusId ? "" : "blank" },
       { m: { action: "update", id: r.id }, icon: "update", title: r.update ? `Update to ${r.update}` : "", cls: r.update ? "upd" : "blank" },

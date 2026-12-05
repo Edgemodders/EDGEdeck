@@ -179,17 +179,20 @@
       {
         "command": "edgedeck.openInExplorer",
         "title": "Reveal in File Explorer",
-        "category": "EDGEdeck"
+        "category": "EDGEdeck",
+        "icon": "$(folder-opened)"
       },
       {
         "command": "edgedeck.revealInGame",
-        "title": "Reveal in Game Folder",
-        "category": "EDGEdeck"
+        "title": "Reveal in File Explorer (Game Folder)",
+        "category": "EDGEdeck",
+        "icon": "$(folder-opened)"
       },
       {
         "command": "edgedeck.openLibrary",
-        "title": "Open library folder",
-        "category": "EDGEdeck"
+        "title": "Reveal Library in File Explorer",
+        "category": "EDGEdeck",
+        "icon": "$(folder-opened)"
       },
       {
         "command": "edgedeck.moveLibrary",

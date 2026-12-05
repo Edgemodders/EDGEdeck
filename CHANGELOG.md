@@ -27,6 +27,8 @@ How to keep it:
 
 - EDGEdeck is no longer marked as a preview on the VS Code Marketplace and Open VSX.
 - Mods imported from Vortex arrive on, whether or not Vortex had them deployed; before, only the ones Vortex had deployed did. When two versions of one mod come in, or the library already has it, the newest is on and the others off. Nothing reaches the game until you deploy.
+- The commands that open File Explorer use the words every EDGE tool uses: **Reveal in File Explorer** (a mod's library folder), **Reveal in File Explorer (Game Folder)** (its files in the game, was Reveal in Game Folder) and **Reveal Library in File Explorer** (was Open library folder). Issue https://github.com/Edgemodders/EDGEdeck/issues/17.
+- Adding a folder that holds a WolvenKit or REDcode project (a `.cpmodproj`) adds the project: its packed output, which follows each pack, as Add from project does. Before, everything in the folder that looked like a mod file was installed, test builds and sources included. Issue https://github.com/Edgemodders/EDGEdeck/issues/18.
 
 **Fixed**
 
@@ -37,6 +39,8 @@ How to keep it:
 - **Import FOMOD choices from Vortex** said a mod "is not in the library" when EDGEdeck had installed that mod itself; it now says the mod keeps the options picked in EDGEdeck. Its message also says that the choices are for the mods' next update and that the files in the library do not change.
 - **Import from Vortex** listed a mod under its downloaded file's name, which can differ from what Vortex shows ("ErebusEquity's Wraith Jackets" for Lunxara's E3 Jackets Collection), so searching for it found nothing. The list now shows the Nexus page's name and, below it, the name Vortex shows, and an imported mod takes the page's name.
 - **Import from Vortex** now brings the installer options picked in Vortex along with each FOMOD mod, so its next update installs with them; before, that took **Import FOMOD choices from Vortex** as well, which is still there for mods imported earlier.
+- REDmod mods were never prepared after a deploy when the game's folder has a space in its path, as every Steam install has ("Cyberpunk 2077"): the REDmod tool could not read the game folder it was given, found no mods and still said it succeeded. EDGEdeck now passes the folder so the tool reads it, and says so when the tool finds none of the mods. A start with `-modded` can prepare them as well, which may have hidden this; when nothing had, a REDmod mod's archives and its ArchiveXL `.xl` were not loaded. Issue https://github.com/Edgemodders/EDGEdeck/issues/18.
+- EDGEquest's story files (`.quest.yaml`, `.happening.yaml`) are no longer put in `r6/tweaks`, where TweakXL would read them as tweaks; they are listed as not placed.
 
 ## 0.34.4 (2026-11-27)
 

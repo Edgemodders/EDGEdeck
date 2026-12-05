@@ -433,6 +433,15 @@ console.log("changes: ok");
   const lost = core.lostFiles(core.plan(lib, noGame)).filter((l) => l.mod === separate.id);
   assert.deepEqual(lost, [{ mod: separate.id, files: 1, winner: a.id }], "the newer folder loses to the one above it");
   assert.match(core.verbs.installProject({ lib, libraryRoot: libRoot, game: "" }, projectFile).text, /refreshed/);
+  // #18: the project's folder added as a folder installs the packed output, never tests/ or a story file.
+  write(path.join(proj, "tests", "old_test.archive"), "old");
+  write(path.join(proj, "eq_test.quest.yaml"), "quest: {}");
+  const asFolder = await core.verbs.add({ lib, libraryRoot: libRoot, game: "" }, proj);
+  assert.match(asFolder.text, /is a project .*refreshed/);
+  assert.ok(!lib.mods.some((m) => m.source.type === "folder" && m.source.path === proj), "no folder mod for a project");
+  assert.ok(!lib.mods.some((m) => m.files.some((f) => /old_test|quest\.yaml/.test(f))), "tests/ and the story file stay out");
+  const story = core.classify(proj, "Story");
+  assert.ok(story.unplaced.some((u) => u.endsWith("eq_test.quest.yaml")) && !story.placements.some((p) => p.to.startsWith("r6/tweaks/")), "a .quest.yaml is not a tweak");
   core.removeMod(lib, separate);
   assert.match(core.verbs.installProject({ lib, libraryRoot: libRoot, game: "" }, projectFile2).text, /also has test-mod/);
   core.removeMod(lib, lib.mods.find((m) => m.source.path === projectFile2));
@@ -1039,6 +1048,10 @@ console.log("undo: ok");
   const redmod = core.addMod(lib, cls("redmod", "MyRedmod").placements, { name: "MyRedmod", source: { type: "folder" } });
   assert.deepEqual(core.enabledRedmodPackages(lib), ["MyRedmod"]);
   core.removeMod(lib, redmod);
+  // #18: redMod.exe reads a value with a space only quoted after its "=" (-root="C:\...\Cyberpunk 2077").
+  const args = core.redmodArgs("D:\\Steam Library\\Cyberpunk 2077", "E:\\My Mods\\redmod-modlist.txt");
+  assert.deepEqual(args.slice(0, 3), ["deploy", '-root="D:\\Steam Library\\Cyberpunk 2077"', '-modlist="E:\\My Mods\\redmod-modlist.txt"']);
+  assert.ok(args[3].startsWith('-rttiSchemaPath="D:\\Steam Library\\Cyberpunk 2077') && args[3].endsWith('metadata.json"'));
   console.log("redmod: ok");
 }
 

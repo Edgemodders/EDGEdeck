@@ -1962,6 +1962,13 @@ const addFrom = single((source: string) => `add:${path.resolve(source).toLowerCa
 async function addFromWork(source: string, preset?: AddPreset): Promise<ModInfo | undefined> {
   if (!library) return;
   const isFile = fs.statSync(source).isFile();
+  // A project folder deploys its packed output, not its sources and test builds (#18).
+  const projectFile = isFile || preset ? undefined : findProjectFile(source);
+  if (projectFile) {
+    log.appendLine(`${source} holds ${path.basename(projectFile)}: added as a project`);
+    await addProjectCommand(projectFile);
+    return library.mods.find((m) => m.source.type === "project" && m.source.path?.toLowerCase() === projectFile.toLowerCase());
+  }
   let name = preset?.name ?? cleanName(path.basename(source, isFile ? path.extname(source) : ""));
 
   let folder = source;
@@ -2099,7 +2106,7 @@ function logTempLeft(temp: string): void {
 }
 
 /**
- * Reveal in Game Folder: where a mod, folder or file sits in the game, in File Explorer. A file is
+ * Reveal in File Explorer (Game Folder): where a mod, folder or file sits in the game, in File Explorer. A file is
  * selected in its folder; a folder opens; a mod opens the deepest folder all its files share, or
  * selects its only file. Says so when nothing of it is in the game yet.
  */
