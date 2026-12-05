@@ -166,7 +166,7 @@ Run 2026-10-16 on 0.26.5: **pass**. The server answered with 14 `edgedeck_*` too
 
 ## Waiting for a hand test
 
-Every hand test through 0.29.4 has passed (2026-11-01), tests 16 to 19 for 0.30.0 (2026-11-02), the eye for 0.30.1 (2026-11-08), and tests 20 to 30 for 0.31.0 (2026-11-10; 25 and the free half of 23 need a free account, see the note above test 23). Tests 31 to 35 came with PR #11 (the FOMOD installer); 0.32.0 shipped on 2026-11-15 after the contributor's runs noted in each row, and the owner has not run them yet. New ones go in this table, with the columns # (kept until the list is done), Test, Since and Steps; a passed one moves to the table above.
+Every hand test through 0.29.4 has passed (2026-11-01), tests 16 to 19 for 0.30.0 (2026-11-02), the eye for 0.30.1 (2026-11-08), and tests 20 to 30 for 0.31.0 (2026-11-10; 25 and the free half of 23 need a free account, see the note above test 23). Tests 31 to 35 came with PR #11 (the FOMOD installer); 0.32.0 shipped on 2026-11-15 after the contributor's runs noted in each row, and the owner has not run them yet. New ones go in this table, with the columns # (kept until the list is done), Test, Since and Steps; a passed one moves to the table above. On the dashboard (2026-12-05) the owner's runs are owner items: ED8 is 50 on the real game; ED9 is 45, 46, 47, 49, 51 and 52 in one sitting on a scratch library, with what is left of 38; ED10 is 36, 37 and 40 to 44. Waiting on something else: 48 and the free half of 23 and 25 (a free Nexus account), 34 and 35 (a real FOMOD update on Nexus). Holding up nothing: 32's REDbridge-running case (ED1 was closed with it run by script) and 38's first half (needs a PC still on 0.32.0 or older).
 
 | # | Test | Since | Steps |
 |---|---|---|---|
