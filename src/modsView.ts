@@ -51,7 +51,7 @@ export type ModNode =
   | { type: "folder"; mod: ModInfo; label: string; files: string[] }
   | { type: "file"; mod: ModInfo; file: string };
 
-/** The game-folder prefix a file belongs under, for grouping: archive/pc/mod, r6/scripts/Foo, a CET mod folder. */
+/** The game-folder prefix a file belongs under, for grouping (one level of folder nodes; deeper folders show as the file's label): archive/pc/mod, r6/scripts, red4ext/plugins/Foo, a CET mod folder. */
 function topFolder(f: string): string {
   const depth = f.startsWith("bin/x64/plugins/cyber_engine_tweaks/mods/") ? 5 : f.startsWith("archive/") ? 3 : f.startsWith("red4ext/plugins/") ? 3 : 2;
   const parts = f.split("/");
