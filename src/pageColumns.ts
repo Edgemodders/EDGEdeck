@@ -34,6 +34,28 @@ export const PageColumns: PageColumn[] = [
   { id: "status", heading: "Status", label: "Status", tip: "Deploy state and conflicts", on: true },
 ];
 
+/** A heading's sort on the page: the column and its direction. None keeps the list in load order. */
+export interface PageSort {
+  col: string;
+  desc: boolean;
+}
+
+/**
+ * The headings a click sorts by, and whether the first click puts the largest or newest first
+ * (true) or goes A to Z (false). The box and the buttons do not sort.
+ */
+export const SortFirstDesc: Record<string, boolean> = { name: false, ver: false, kind: false, size: true, added: true, updated: true, status: false };
+
+/**
+ * A click on a heading: sort by it, a second click the other way, a third back to load order.
+ * Self-contained: the page runs this function's own source.
+ */
+export function nextSort(cur: PageSort | null, col: string, firstDesc: boolean): PageSort | null {
+  if (!cur || cur.col !== col) return { col, desc: firstDesc };
+  if (cur.desc === firstDesc) return { col, desc: !firstDesc };
+  return null;
+}
+
 /** The player's choices, by column id; a column missing from them starts as its `on` says. */
 export type ColumnChoices = Record<string, boolean>;
 

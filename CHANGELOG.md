@@ -22,6 +22,8 @@ How to keep it:
 - The mods that are on are asked about once a day. The setting `edgedeck.checkRequirements` (on) turns that, and the check after a download, off; Check requirements still asks.
 - A FOMOD mod's details say which installer options it was installed with, for example "Choose Your Version: Hyst EBB".
 - The command line's `edgedeck requirements <id>` and the assistants' `edgedeck_requirements` show what a mod needs, down every level, and what the library has of each.
+- On the EDGEdeck page, click a column heading (Mod, Ver, Kind, Size, Added, Updated, Status) to sort the list by it. Click again to reverse, a third time to go back to the load order. Size and the dates start with the largest or newest, the others A to Z, with version numbers in order (2.10 after 2.9). An arrow marks the sorted column. While sorted, the list is one flat list with no sections and no dragging, as with Largest first, which is now the same as sorting by Size.
+- Each column edge on the EDGEdeck page shows a dim line, so you can see where to drag to resize; it lights up yellow under the mouse.
 
 **Changed**
 

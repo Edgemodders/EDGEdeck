@@ -3,7 +3,7 @@
 // the library line at the bottom. The sidebar tree is the compact companion of this page.
 
 import * as vscode from "vscode";
-import { columnShown, kindTags, PageColumns, type ColumnChoices } from "./pageColumns";
+import { columnShown, kindTags, nextSort, PageColumns, SortFirstDesc, type ColumnChoices } from "./pageColumns";
 
 export interface PageRow {
   id: string;
@@ -268,7 +268,8 @@ export function renderPage(d: PageData, csp: string): string {
       updated: `<td class="mono upd8 col-updated">${day(r.updated)}</td>`,
       status: `<td class="${statusClass} col-status">${r.needs ? `<a class="upd need" data-msg='${msg({ action: "requirements", id: r.id })}' title="See what it needs and get it">needs ${r.needs} mod${r.needs === 1 ? "" : "s"}</a>` : ""}${r.review ? `<a class="st" data-msg='${msg({ action: "reviewFomod", id: r.id })}' title="Open the installer for the downloaded update">${esc(r.status)}</a>` : r.needsDeploy || r.changed ? `<a class="st" data-msg='${msg({ action: "changes", id: r.id })}' title="What the next deploy does for this mod">${esc(r.status)}</a>` : esc(r.status)}${r.update ? `<a class="upd" data-msg='${msg({ action: "update", id: r.id })}' title="Download ${esc(r.update)} from Nexus and put it in this mod's place">update ${esc(r.update)} available</a>` : ""}</td>`,
     };
-    return `<tr draggable="true" data-id="${esc(r.id)}" data-group="${esc(section)}"${r.group ? ` data-pg="${esc(r.group)}"` : ""} data-facets="${facetsOf(r).join(" ")}" data-text="${esc(text)}" data-size="${r.size}" data-updated="${r.updated}" class="${r.enabled ? "" : "offrow"}">
+    // data-name to data-status are what a click on a heading sorts by.
+    return `<tr draggable="true" data-id="${esc(r.id)}" data-group="${esc(section)}"${r.group ? ` data-pg="${esc(r.group)}"` : ""} data-facets="${facetsOf(r).join(" ")}" data-text="${esc(text)}" data-name="${esc(r.name)}" data-ver="${esc(r.version)}" data-kind="${esc(kindTags(r.kinds, r.fomod).join(" "))}" data-size="${r.size}" data-added="${r.added}" data-updated="${r.updated}" data-status="${esc(r.status)}" class="${r.enabled ? "" : "offrow"}">
 <td class="chk"><input type="checkbox" ${r.enabled ? "checked" : ""} data-msg='${msg({ action: "toggle", id: r.id })}' title="${r.enabled ? "Turn off" : "Turn on"}"></td>
 <td class="name${r.group ? " child" : ""}"><a data-msg='${msg({ action: "details", id: r.id })}'>${esc(r.name)}</a></td>
 ${PageColumns.map((c) => cells[c.id]).join("\n")}
@@ -421,7 +422,11 @@ tr[draggable] { cursor: grab; } tr.dragging { opacity: .4; }
 tr.dropabove td { box-shadow: inset 0 2px 0 var(--yellow); } tr.dropbelow td { box-shadow: inset 0 -2px 0 var(--yellow); }
 tr.group.dropin td, tr.hint.dropin td { background: color-mix(in srgb, var(--yellow) 12%, transparent); }
 th { position: relative; } .grip { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 1; }
-.grip:hover, .grip.on { background: linear-gradient(to right, transparent 3px, var(--yellow) 3px, var(--yellow) 4px, transparent 4px); }
+.grip::after { content: ""; position: absolute; left: 3px; top: 25%; bottom: 25%; width: 1px; background: color-mix(in srgb, var(--dim) 45%, transparent); }
+.grip:hover::after, .grip.on::after { top: 0; bottom: 0; background: var(--yellow); }
+th.sortable { cursor: pointer; user-select: none; } th.sortable:hover { color: var(--fg); } th.sortable:focus-visible { outline: 1px solid var(--yellow); outline-offset: -1px; }
+th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--yellow); }
+th .arr { font-size: 9px; letter-spacing: 0; } th[aria-sort="ascending"] .arr::after { content: " \\25B2"; } th[aria-sort="descending"] .arr::after { content: " \\25BC"; }
 table.fixed { table-layout: fixed; } table.fixed th { box-sizing: border-box; } table.fixed td { overflow: hidden; text-overflow: ellipsis; } table.fixed select.ver { max-width: 100%; }
 input[type=checkbox] { accent-color: var(--yellow); width: 15px; height: 15px; cursor: pointer; }
 .foot { margin-top: 14px; color: var(--dim); font-size: 12px; display: flex; gap: 18px; flex-wrap: wrap; } .foot a { cursor: pointer; color: var(--dim); text-decoration: underline; } .foot a:hover { color: var(--yellow); }
@@ -490,10 +495,10 @@ ${d.viewing !== d.activeLoadout ? `<div class="editing">Editing the loadout <b>$
   ${d.rows.length ? `<span class="colpick"><button id="cols" title="Show or hide columns">Columns</button><div class="colmenu" id="colmenu" hidden>${PageColumns.map((c) => `<label title="${esc(c.tip)}"><input type="checkbox" data-col="${c.id}" ${columnShown(c, d.columns) ? "checked" : ""}> ${esc(c.label)}</label>`).join("")}<div class="colnote">The box, the name and the buttons always show.</div></div></span>` : ""}
   <button data-msg='${msg({ action: "newSection" })}' title="A section of your own to group mods in">+ Section</button>
 </div>
-${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c, d.columns)).map((c) => `hide-${c.id}`).join(" ")}"><thead><tr><th class="chk" data-col="chk"></th><th data-col="name">Mod</th>${PageColumns.map((c) =>
+${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c, d.columns)).map((c) => `hide-${c.id}`).join(" ")}"><thead><tr><th class="chk" data-col="chk"></th><th class="sortable" data-col="name" tabindex="0" aria-sort="none" title="Sort by name">Mod<span class="arr"></span></th>${PageColumns.map((c) =>
     c.id === "status"
-      ? `<th class="col-status" data-col="status" title="${esc(c.tip)}">Status${d.viewing !== d.activeLoadout ? ` <span class="stfor">in ${esc(d.activeLoadout)}</span>` : ""}</th>`
-      : `<th class="col-${c.id}${c.id === "size" ? " size" : ""}" data-col="${c.id}" title="${esc(c.tip)}">${esc(c.heading)}</th>`,
+      ? `<th class="col-status sortable" data-col="status" tabindex="0" aria-sort="none" title="${esc(c.tip)}">Status${d.viewing !== d.activeLoadout ? ` <span class="stfor">in ${esc(d.activeLoadout)}</span>` : ""}<span class="arr"></span></th>`
+      : `<th class="col-${c.id}${c.id === "size" ? " size" : ""} sortable" data-col="${c.id}" tabindex="0" aria-sort="none" title="${esc(c.tip)}">${esc(c.heading)}<span class="arr"></span></th>`,
   ).join("")}<th class="acts" data-col="acts">Actions</th></tr></thead><tbody id="rows">${body}</tbody></table><div class="empty" id="none" hidden>No mod matches.</div>` : `<div class="empty">No mods yet. Press + Add mod, or import from Vortex from the Mods view menu.</div>`}
 <div class="foot">
   <span>Library: <a data-msg='${msg({ action: "library" })}'>${esc(d.library)}</a> (${d.method === "link" ? "same drive as the game: hardlinks" : `other drive: copies. <a data-msg='${msg({ action: "moveLibrary" })}'>Move library...</a>`})</span>
@@ -503,27 +508,45 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
 </div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
-  const state = Object.assign({ q: "", facet: "all", bySize: false, byDate: false, widths: null }, vscode.getState() || {});
+  const state = Object.assign({ q: "", facet: "all", sort: null, widths: null }, vscode.getState() || {});
   // A filter whose chip is gone (its last mod solved or updated) would leave an empty table with no chip lit.
   if (!document.querySelector('.chip[data-facet="' + state.facet + '"]')) state.facet = "all";
-  // Largest first or Newest update first: one flat list across the sections, no dragging.
-  const sorted = () => state.bySize || state.byDate;
+  // A click on a heading sorts by it (pageColumns.ts): the column and the direction, or null for load order.
+  const FIRST_DESC = ${JSON.stringify(SortFirstDesc)};
+  const nextSort = ${nextSort.toString()};
+  // The two sort chips of older versions kept flags of their own.
+  if (state.bySize) state.sort = { col: "size", desc: true }; else if (state.byDate) state.sort = { col: "updated", desc: true };
+  delete state.bySize; delete state.byDate;
+  if (!state.sort || typeof state.sort.col !== "string" || !(state.sort.col in FIRST_DESC)) state.sort = null;
+  // While sorted: one flat list across the sections, no dragging.
+  const sorted = () => !!state.sort;
   const post = (m) => vscode.postMessage(m);
   const tbody = document.getElementById("rows");
   const original = tbody ? [...tbody.children] : [];
+  const NUMERIC = new Set(["size", "added", "updated"]);
   function order() {
     if (!tbody) return;
-    if (sorted()) {
-      const key = state.byDate ? "updated" : "size";
-      const rs = [...tbody.querySelectorAll("tr[data-size]")].sort((a, b) => Number(b.dataset[key]) - Number(a.dataset[key]));
-      for (const g of tbody.querySelectorAll("tr.group, tr.pghead")) g.remove();
-      for (const r of rs) tbody.appendChild(r);
+    const s = state.sort;
+    if (s) {
+      // From the load order each time, so equal rows keep it (the sort is stable). Words go A to Z
+      // with numbers in order (1.10 after 1.9); a row with nothing to sort by goes last either way.
+      const rs = original.filter((r) => r.matches("tr[data-size]"));
+      const num = NUMERIC.has(s.col);
+      rs.sort((a, b) => {
+        const x = a.dataset[s.col] || "", y = b.dataset[s.col] || "";
+        if (!num && !x !== !y) return x ? -1 : 1;
+        const c = num ? Number(x) - Number(y) : x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" });
+        return s.desc ? -c : c;
+      });
+      tbody.replaceChildren(...rs);
     } else {
       tbody.replaceChildren(...original);
     }
-    document.getElementById("bysize").classList.toggle("active", state.bySize);
-    document.getElementById("bydate").classList.toggle("active", state.byDate);
+    for (const th of document.querySelectorAll("th.sortable")) th.setAttribute("aria-sort", s && s.col === th.dataset.col ? (s.desc ? "descending" : "ascending") : "none");
+    document.getElementById("bysize").classList.toggle("active", !!s && s.col === "size" && s.desc);
+    document.getElementById("bydate").classList.toggle("active", !!s && s.col === "updated" && s.desc);
   }
+  function sortBy(next) { state.sort = next; order(); apply(); columns(); }
   const q = document.getElementById("q");
   const rows = [...document.querySelectorAll("tr[data-facets]")];
   const groups = [...document.querySelectorAll("tr.group")];
@@ -573,8 +596,10 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
   });
   if (q) { q.value = state.q; q.addEventListener("input", () => { state.q = q.value; apply(); }); }
   for (const c of document.querySelectorAll(".chip[data-facet]")) c.addEventListener("click", () => { state.facet = c.dataset.facet; apply(); });
-  document.getElementById("bysize").addEventListener("click", () => { state.bySize = !state.bySize; if (state.bySize) state.byDate = false; order(); apply(); columns(); });
-  document.getElementById("bydate").addEventListener("click", () => { state.byDate = !state.byDate; if (state.byDate) state.bySize = false; order(); apply(); columns(); });
+  // The chips are the headings' largest-first and newest-first sorts; a lit chip's click goes back to load order.
+  const chipSort = (col) => sortBy(state.sort && state.sort.col === col && state.sort.desc ? null : { col, desc: true });
+  document.getElementById("bysize").addEventListener("click", () => chipSort("size"));
+  document.getElementById("bydate").addEventListener("click", () => chipSort("updated"));
   order();
   // A section's bulk buttons act on the rows of that section the search and filter leave showing.
   for (const b of document.querySelectorAll("button[data-bulk]")) b.addEventListener("click", () => {
@@ -662,8 +687,16 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
   const COLS = ${JSON.stringify(PageColumns.map((c) => ({ id: c.id, on: c.on, sort: c.sort ?? null, tip: c.tip }))).replace(/</g, "\\u003c")};
   const choices = Object.assign({}, ${JSON.stringify(d.columns).replace(/</g, "\\u003c")});
   const chosen = (c) => (typeof choices[c.id] === "boolean" ? choices[c.id] : c.on);
-  const showing = (c) => (c.sort && state[c.sort]) || chosen(c);
+  const sortedBy = (c) => !!state.sort && state.sort.col === c.id;
+  const showing = (c) => sortedBy(c) || chosen(c);
   const table = document.querySelector("table.mods");
+  // A click (or Enter) on a heading sorts; not the click that ends a drag of its grip.
+  let resizing = false;
+  if (table) for (const th of table.querySelectorAll("th.sortable")) {
+    const go = () => sortBy(nextSort(state.sort, th.dataset.col, FIRST_DESC[th.dataset.col]));
+    th.addEventListener("click", (e) => { if (resizing || e.target.closest(".grip")) return; go(); });
+    th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  }
   const ths = () => [...table.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none");
   // Status takes whatever room is left, so the table always fills the page; the name does while Status is off.
   const flexId = () => (ths().some((t) => t.dataset.col === "status") ? "status" : "name");
@@ -694,9 +727,9 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
         if (!state.widths) { state.widths = {}; for (const t of ths()) state.widths[t.dataset.col] = Math.round(t.getBoundingClientRect().width); }
         widths();
         const x0 = e.clientX, w0 = state.widths[id];
-        g.classList.add("on");
+        g.classList.add("on"); resizing = true;
         const move = (ev) => { state.widths[id] = Math.max(36, Math.round(w0 + ev.clientX - x0)); widths(); };
-        const up = () => { g.classList.remove("on"); document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); vscode.setState(state); };
+        const up = () => { g.classList.remove("on"); setTimeout(() => { resizing = false; }); document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); vscode.setState(state); };
         document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
       });
       g.addEventListener("dblclick", () => { state.widths = null; widths(); vscode.setState(state); });
@@ -710,7 +743,7 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
     for (const box of document.querySelectorAll("#colmenu input[data-col]")) {
       const c = COLS.find((x) => x.id === box.dataset.col);
       box.checked = chosen(c);
-      box.parentElement.title = c.sort && state[c.sort] && !chosen(c) ? "Shown while sorted" : c.tip;
+      box.parentElement.title = sortedBy(c) && !chosen(c) ? "Shown while sorted" : c.tip;
     }
     widths(); grips();
   }

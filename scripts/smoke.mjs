@@ -890,6 +890,17 @@ console.log("changes: ok");
   assert.equal(core.columnShown(later, { later: true }), true, "until the player turns it on");
   assert.deepEqual(core.cleanChoices({ size: false, status: "no", bogus: true }), { size: false }, "only known columns, only true or false");
   assert.deepEqual(core.cleanChoices(undefined), {});
+  // A click on a heading: sort by it, then the other way, then back to load order.
+  assert.deepEqual(Object.keys(core.SortFirstDesc).sort(), ["name", ...ids].sort(), "every heading but the box and the buttons sorts");
+  assert.deepEqual(core.nextSort(null, "size", true), { col: "size", desc: true }, "Size: largest first on the first click");
+  assert.deepEqual(core.nextSort({ col: "size", desc: true }, "size", true), { col: "size", desc: false }, "the second click turns it round");
+  assert.equal(core.nextSort({ col: "size", desc: false }, "size", true), null, "the third goes back to load order");
+  assert.deepEqual(core.nextSort(null, "name", false), { col: "name", desc: false }, "Mod: A to Z first");
+  assert.deepEqual(core.nextSort({ col: "name", desc: false }, "name", false), { col: "name", desc: true });
+  assert.deepEqual(core.nextSort({ col: "name", desc: true }, "size", true), { col: "size", desc: true }, "another heading starts its own first direction");
+  // The page runs nextSort's own source: it must stand alone.
+  const pageNextSort = new Function(`return (${core.nextSort.toString()})`)();
+  assert.deepEqual(pageNextSort({ col: "kind", desc: false }, "kind", false), { col: "kind", desc: true }, "nextSort's source runs alone");
   console.log("page columns: ok");
 }
 
