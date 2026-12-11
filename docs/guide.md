@@ -94,7 +94,7 @@ A game patch is the usual reason a modded game stops starting. EDGEdeck records 
 
 **From Vortex.** Import from Vortex copies Vortex's mods for Cyberpunk into the library with their names, versions and Nexus ids. Vortex keeps its own copies.
 
-**From a REDcode project.** Add from REDcode project takes a `.cpmodproj`'s packed output as a mod that follows the project: pack again and the library copy refreshes; deploy picks it up.
+**From a REDcode project.** Add from REDcode project takes a `.cpmodproj`'s packed output as a mod that follows the project: pack again and the library copy refreshes; deploy picks it up. With the project open in the workspace, the EDGEdeck page marks its row **open project**; while it is not in the library yet, a line above the list offers **Add from REDcode project**.
 
 **REDnode packages.** A mod with a `rednode-app.json` (an overlay app, HUD widget or Node mod for [REDnode](https://edgemodders.github.io/REDnode/)) deploys into `red4ext\plugins\REDnode\apps\<id>`. REDnode itself is a framework. In the game, a new package shows only in REDnode's **Mod Manager** (in the launcher, F10) until you pin it, and any permission it asks for is allowed there.
 
@@ -157,7 +157,8 @@ After a mod comes in from Nexus (a Mod manager download, or Update), EDGEdeck as
 
 - The frameworks (RED4ext, CET, redscript, ArchiveXL, TweakXL, Codeware) come from their GitHub releases. Other mods come from Nexus as their newest main file; you pick one when a mod has several.
 - A Premium account downloads them all at once. A free account goes through the site's **Mod manager download** button: EDGEdeck opens each page in turn and moves on when its download arrives. Cancel stops the rest; what came in stays.
-- A mod that is on and lacks a requirement says `needs 2 mods` in red, first in its status. On the EDGEdeck page the words are a link, and the **Needs mods** filter lists those mods. The details have a Needs list. Links outside Nexus are listed to get by hand, and Phantom Liberty is checked against the game folder.
+- A mod that is on and lacks a requirement says `needs 2 mods` in red, first in its status. On the EDGEdeck page the words are a link, and the **Needs mods** filter lists those mods. The details have a Needs list. Links outside Nexus are listed to get by hand, and Phantom Liberty is checked against the game folder. In the Needs list, a requirement's name opens that mod's page in EDGEdeck, Version is the version in your library (Nexus names none), and From links to Nexus or the site.
+- A framework you built yourself counts: when the library holds two of one framework, say a Nexus download kept off and your own build on, the one on meets the requirement.
 - **Check requirements** (right-click menu, details, or the status link) asks again for any mod with a Nexus id. The mods that are on are asked about once a day; the setting `edgedeck.checkRequirements` turns that, and the check after a download, off.
 
 ## 9. Disk space

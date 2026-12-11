@@ -13,6 +13,15 @@ How to keep it:
 
 ## Unreleased
 
+## 0.36.0 (2026-12-11)
+
+<!-- nexus
+New: The EDGEdeck page marks the open REDcode project's row, or offers to add the project when it is not in the library
+New: A mod's Needs table shows the version in your library that meets each requirement, and where it comes from
+Changed: A requirement's name in the Needs table opens that mod's page in EDGEdeck
+Fixed: A framework you built yourself, on beside its Nexus download kept off, now meets requirements
+-->
+
 **New**
 
 - The EDGEdeck page marks the row of the REDcode project open in the window ("open project"); when that project is not in the library yet, a line above the list adds it with Add from REDcode project.
