@@ -1924,6 +1924,10 @@ async function detailAction(action: string, id: string): Promise<void> {
     case "requirements":
       await checkRequirementsCommand(mod);
       break;
+    // A requirement's name in the Needs table: that mod's own page (id is the mod to show).
+    case "details":
+      showDetails(mod);
+      break;
   }
 }
 

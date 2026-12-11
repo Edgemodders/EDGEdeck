@@ -175,12 +175,16 @@ export async function refreshRequirements(cache: RequirementsCache, ids: number[
   return want.length;
 }
 
-/** What the library has of a requirement: the family with that Nexus id, or a framework known by its files. */
+/**
+ * What the library has of a requirement: a family with that Nexus id, or a framework known by its
+ * files. The one on wins when several match: a framework built from source, on beside the Nexus
+ * download kept off, meets the requirement.
+ */
 export function familyForNexusId(lib: Library, modId: number, all: Family[] = families(lib)): Family | undefined {
-  const byId = all.find((f) => f.nexusId === modId);
-  if (byId) return byId;
   const fw = FrameworkSources.find((f) => f.nexusId === modId);
-  return fw ? frameworkFamily(lib, fw) : undefined;
+  if (fw) return frameworkFamily(lib, fw, all);
+  const byId = all.filter((f) => f.nexusId === modId);
+  return byId.find((f) => f.on) ?? byId[0];
 }
 
 /** Whether the game folder has Phantom Liberty: its archives live in archive/pc/ep1. */
@@ -202,6 +206,10 @@ export interface Need {
   url?: string;
   /** The family in the library, for "on" and "off". */
   family?: string;
+  /** The version in use of that family ("" when it has none). */
+  version?: string;
+  /** That version's mod id, to open its page. */
+  id?: string;
 }
 
 /** A mod's own requirements (one level) and what the library and the game have of each. From the cache only. */
@@ -215,7 +223,7 @@ export function needsOf(lib: Library, cache: RequirementsCache, modId: number | 
   const needs: Need[] = r.nexus.map((q) => {
     if (q.external) return { name: q.name, state: "outside" as const, modId: 0, notes: q.notes, url: q.url };
     const fam = familyForNexusId(lib, q.modId, all);
-    return { name: fam?.name ?? cache.mods[q.modId]?.name ?? q.name, state: fam ? (fam.on ? ("on" as const) : ("off" as const)) : ("missing" as const), modId: q.modId, notes: q.notes, url: modPageUrl(q.modId), family: fam?.key };
+    return { name: fam?.name ?? cache.mods[q.modId]?.name ?? q.name, state: fam ? (fam.on ? ("on" as const) : ("off" as const)) : ("missing" as const), modId: q.modId, notes: q.notes, url: modPageUrl(q.modId), family: fam?.key, version: fam?.active.version, id: fam?.active.id };
   });
   for (const d of r.dlc) needs.push({ name: d, state: /phantom liberty/i.test(d) && !hasPhantomLiberty(gamePath) ? "dlcMissing" : "dlc", modId: 0 });
   return { checked: r.checked, needs };

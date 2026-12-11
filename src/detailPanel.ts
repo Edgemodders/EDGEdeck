@@ -58,6 +58,20 @@ function optionsLine(mod: ModInfo): string {
   return `<div class="dim">Installer options${from}: ${parts.join("; ")}. Add the same file again to pick others.</div>`;
 }
 
+/** Where a requirement comes from, as a link: Nexus for a Nexus mod, else the site's name (a DLC has none). */
+function siteLink(x: Need): string {
+  if (!x.url) return "";
+  let site = "Nexus";
+  if (!x.modId) {
+    try {
+      site = new URL(x.url).hostname.replace(/^www\./, "");
+    } catch {
+      site = "Link";
+    }
+  }
+  return `<a href="${esc(x.url)}">${esc(site)}</a>`;
+}
+
 function needsSection(d: DetailData): string {
   const n = d.needs;
   if (!n) return "";
@@ -68,11 +82,14 @@ function needsSection(d: DetailData): string {
   const rows = n.needs
     .map((x) => {
       const [cls, word] = NeedWords[x.state];
-      const name = x.url ? `<a href="${esc(x.url)}">${esc(x.name)}</a>` : esc(x.name);
-      return `<tr><td>${name}${x.notes ? `<div class="dim">${esc(x.notes)}</div>` : ""}</td><td class="${cls}">${x.state === "on" || x.state === "dlc" ? "&#10003; " : ""}${word}</td></tr>`;
+      // The name opens the mod's own page when the library has it; the site is its own column.
+      const name = x.id ? `<a class="mod" data-mod="${esc(x.id)}" title="Its page in EDGEdeck">${esc(x.name)}</a>` : esc(x.name);
+      // The version in the library that meets it: Nexus names no version, so this is what is in use.
+      const version = x.family ? (x.version ? `<span class="mono">${esc(x.version)}</span>` : `<span class="dim">no version</span>`) : "";
+      return `<tr><td>${name}${x.notes ? `<div class="dim">${esc(x.notes)}</div>` : ""}</td><td>${version}</td><td class="${cls}">${x.state === "on" || x.state === "dlc" ? "&#10003; " : ""}${word}</td><td>${siteLink(x)}</td></tr>`;
     })
     .join("");
-  return `<h2>Needs</h2><table><thead><tr><th>Mod</th><th>Here</th></tr></thead><tbody>${rows}</tbody></table><p class="dim">As Nexus listed it on ${esc(localDay(n.checked))}. Check requirements also looks at what these need in turn.</p>${button}`;
+  return `<h2>Needs</h2><table><thead><tr><th>Mod</th><th title="The version in your library">Version</th><th>Here</th><th>From</th></tr></thead><tbody>${rows}</tbody></table><p class="dim">As Nexus listed it on ${esc(localDay(n.checked))}. Check requirements also looks at what these need in turn.</p>${button}`;
 }
 
 function fmt(n: number): string {
@@ -117,7 +134,8 @@ function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-function render(d: DetailData, csp: string): string {
+/** The panel's HTML from its data; exported so a check can render it without a webview. */
+export function render(d: DetailData, csp: string): string {
   const { mod } = d;
   const nonce = Math.random().toString(36).slice(2);
   const name = (id: string) => esc(d.names.get(id) ?? id);
@@ -182,6 +200,8 @@ button.danger:hover { border-color: var(--red); color: var(--red); }
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 500; }
 .mono { font-family: var(--vscode-editor-font-family); font-size: 12px; } .dim { color: var(--dim); } .ok { color: var(--green); } .warn { color: var(--yellow); }
+a[href] { color: var(--vscode-textLink-foreground); }
+a.mod { cursor: pointer; color: var(--vscode-textLink-foreground); } a.mod:hover { text-decoration: underline; }
 details { margin: 4px 0; } summary { cursor: pointer; } ul { margin: 4px 0 8px 18px; padding: 0; } li { list-style: none; }
 .status { font-size: 14px; }
 </style></head><body>
@@ -215,6 +235,7 @@ ${fileRows || `<p class="dim">No files.</p>`}
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   for (const b of document.querySelectorAll("button[data-action]")) b.addEventListener("click", () => vscode.postMessage({ action: b.dataset.action, id: ${JSON.stringify(mod.id)} }));
+  for (const a of document.querySelectorAll("a[data-mod]")) a.addEventListener("click", () => vscode.postMessage({ action: "details", id: a.dataset.mod }));
 </script>
 </body></html>`;
 }

@@ -1679,6 +1679,11 @@ console.log("undo: ok");
   core.addMod(rl, placed("bin/x64/plugins/cyber_engine_tweaks.asi"), { name: "CET", version: "1.38.0", source: { type: "github", modId: 107 } });
   assert.deepEqual((await core.walkRequirements(rl, cache, [790], game, { fetchImpl: fakeNexus })).items.map((i) => i.name), ["ArchiveXL", "Appearance Runtime Plugin"]);
   assert.equal(core.needsCount(rl, cache, amm, game), 2);
+  // ArchiveXL from Nexus kept off, and a build of the player's own on (known by its file): the one on meets it.
+  core.addMod(rl, placed("red4ext/plugins/ArchiveXL/ArchiveXL.dll"), { name: "ArchiveXL", version: "1.28.13", source: { type: "nexus", modId: 4198 }, enabled: false });
+  core.addMod(rl, placed("red4ext/plugins/ArchiveXL/ArchiveXL.dll"), { name: "ArchiveXL fork build", version: "", source: { type: "file" } });
+  assert.equal(core.needsCount(rl, cache, amm, game), 1, "the build that is on counts, not the Nexus download that is off");
+  assert.equal(core.needsOf(rl, cache, 790, game).needs.find((n) => n.modId === 4198).name, "ArchiveXL fork build");
   // A loop ends; an unknown mod in a request is asked again alone; Phantom Liberty by the game folder.
   requests.length = 0;
   const loop = await core.walkRequirements(rl, cache, [501, 999], game, { fetchImpl: fakeNexus });

@@ -13,6 +13,18 @@ How to keep it:
 
 ## Unreleased
 
+**New**
+
+- A mod's Needs table shows the version in your library that meets each requirement, and a From column links to where it comes from (Nexus, or the site's name).
+
+**Changed**
+
+- A requirement's name in the Needs table opens that mod's page in EDGEdeck instead of its Nexus page.
+
+**Fixed**
+
+- A framework you built yourself (on) beside the Nexus download of it (kept off) now meets requirements: mods no longer say "needs N mods" for it.
+
 ## 0.35.0 (2026-12-10)
 
 <!-- nexus

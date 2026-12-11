@@ -48,10 +48,14 @@ export interface FrameworkState {
   wanted: boolean;
 }
 
-/** The library's family for a framework: by its Nexus id, else by its signature file. */
-export function frameworkFamily(lib: Library, f: FrameworkSource): Family | undefined {
+/**
+ * The library's family for a framework: by its Nexus id or its signature file. When several match
+ * (a Nexus download kept off beside a build of the player's own), the one on wins.
+ */
+export function frameworkFamily(lib: Library, f: FrameworkSource, all: Family[] = families(lib)): Family | undefined {
   const sig = f.signature.toLowerCase();
-  return families(lib).find((fam) => fam.nexusId === f.nexusId || fam.mods.some((m) => m.files.some((x) => x.toLowerCase() === sig)));
+  const matches = all.filter((fam) => fam.nexusId === f.nexusId || fam.mods.some((m) => m.files.some((x) => x.toLowerCase() === sig)));
+  return matches.find((fam) => fam.on) ?? matches[0];
 }
 
 /** The frameworks the library has none of. */
