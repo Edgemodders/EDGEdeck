@@ -43,7 +43,7 @@ import { ApiKeysPage, hasWebSocket, signIn } from "./nexusSso";
 import { fetchUser, needsRefresh, OAuthTokens, refreshTokens, signInWithOAuth, tokenUser } from "./nexusOAuth";
 import { currentEdgemodsHandler, currentNxmHandler, describeHandler, edgemodsCommand, EdgemodsScheme, forwarderCommand, linkFromQuery, nxmFromQuery, nxmReadError, parseNxm, readForwarder, registerEdgemodsHandler, registerNxmHandler, unregisterEdgemodsHandler, unregisterNxmHandler, UriAuthority, type LinkTarget } from "./nxm";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
-import { addToProject, classifyProject, findProjectFile, installProject, projectName, sameNameMod, syncProjects, type BesideHow, type InstallProjectResult } from "./project";
+import { addToProject, classifyProject, findProjectFile, installProject, projectMod, projectName, sameNameMod, syncProjects, type BesideHow, type InstallProjectResult } from "./project";
 import { importFromVortex, importVortexChoices, listVortexMods, readVortexChoices, readVortexNames, vortexDisplayName, vortexStagingCandidates, vortexStateDir, type VortexChoices } from "./vortex";
 
 let library: Library | undefined;
@@ -157,7 +157,10 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
     vscode.commands.registerCommand("edgedeck.moveDown", (node: ModNode) => move(modOf(node), 1)),
     vscode.commands.registerCommand("edgedeck.addToProject", (node: ModNode) => run(() => addToProjectCommand(node))),
     vscode.commands.registerCommand("edgedeck.addArchiveToProject", (uri?: vscode.Uri) => run(() => addArchiveToProjectCommand(uri))),
-    vscode.workspace.onDidChangeWorkspaceFolders(() => updateProjectContext()),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      updateProjectContext();
+      void updatePage();
+    }),
     vscode.commands.registerCommand("edgedeck.revealInGame", (node: ModNode) => run(() => revealInGameCommand(node))),
     vscode.commands.registerCommand("edgedeck.openInExplorer", (node: ModNode) => {
       if (node?.type === "mod" && library) vscode.env.openExternal(vscode.Uri.file(modFolder(library, node.mod)));
@@ -1143,12 +1146,16 @@ async function pageData() {
   const editing = library && pageLoadout !== active ? findLoadout(library.root, pageLoadout) : undefined;
   const viewed = library && editing ? loadoutState(library, readLoadout(editing.file)) : undefined;
   const isOn = (f: Family) => (viewed ? !!viewed.get(f.key)?.enabled : f.on);
+  // The REDcode project open in this window: its family's row is marked, or a line adds it.
+  const projectFile = library ? currentProject() : undefined;
+  const followed = projectFile ? projectMod(library!, projectFile) : undefined;
+  const projectKey = followed ? familyKey(followed) : undefined;
   const sections = library
     ? sectionsOf(library).map((sec) => ({
         name: sec.name,
         user: sec.user,
         rows: sec.families.map((f) => {
-          const r = pageRow(f, manifestMods, viewed?.get(f.key));
+          const r = { ...pageRow(f, manifestMods, viewed?.get(f.key)), project: f.key === projectKey };
           const g = groupOfFamily(sec.groups, f.key);
           return g ? { ...r, group: g.key, name: childName(g, f) } : r;
         }),
@@ -1181,6 +1188,7 @@ async function pageData() {
     sizes: library ? librarySize(library) : { mods: 0, downloads: 0, backups: 0 },
     frameworks: frameworkNote(),
     setup: state.setup.map((s) => ({ id: s.id, label: s.label, detail: s.detail })),
+    project: projectFile && !followed ? { name: projectName(projectFile), packed: fs.existsSync(path.join(path.dirname(projectFile), "packed")) } : undefined,
   };
 }
 
@@ -1266,6 +1274,8 @@ async function pageAction(m: PageMessage): Promise<void> {
       return updateAllCommand(m.ids);
     case "changes":
       return showChanges(m.id);
+    case "addProject":
+      return addProjectCommand(currentProject());
     case "getBridge":
       return getBridgeCommand().then(() => refreshSetup());
     case "setup": {

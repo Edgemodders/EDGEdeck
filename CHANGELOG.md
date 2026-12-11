@@ -15,6 +15,7 @@ How to keep it:
 
 **New**
 
+- The EDGEdeck page marks the row of the REDcode project open in the window ("open project"); when that project is not in the library yet, a line above the list adds it with Add from REDcode project.
 - A mod's Needs table shows the version in your library that meets each requirement, and a From column links to where it comes from (Nexus, or the site's name).
 
 **Changed**

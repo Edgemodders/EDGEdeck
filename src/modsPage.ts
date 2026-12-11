@@ -38,6 +38,8 @@ export interface PageRow {
   oneMod?: "deploy" | "undeploy";
   /** The page group this row is a file of (`page:<Nexus id>`); its name is then the file's. */
   group?: string;
+  /** This mod follows the REDcode project open in this window. */
+  project?: boolean;
 }
 
 /** A Nexus page with two or more of its files in the library: the parent row over them. */
@@ -91,13 +93,15 @@ export interface PageData {
   frameworks?: { summary: string; detail: string; warn: boolean; get?: string };
   /** Things not in place yet, each a button. */
   setup: { id: string; label: string; detail: string }[];
+  /** The REDcode project open in this window while no mod follows it: a line that adds it. */
+  project?: { name: string; packed: boolean };
   /** The player's choices from the Columns button (pageColumns.ts); a column not in them starts as its default. */
   columns: ColumnChoices;
 }
 
 export interface PageMessage {
   action:
-    | "setup" | "reviewFomod" | "downloads" | "getBridge" | "changes" | "toggle" | "details" | "activate" | "moveUp" | "moveDown" | "open" | "nexus" | "update" | "remove" | "add" | "deploy" | "run" | "undo" | "updates" | "conflicts" | "signIn" | "library" | "moveLibrary" | "getFrameworks" | "updateAll" | "checkUpdate" | "deployOne" | "requirements"
+    | "setup" | "reviewFomod" | "downloads" | "getBridge" | "changes" | "toggle" | "details" | "activate" | "moveUp" | "moveDown" | "open" | "nexus" | "update" | "remove" | "add" | "deploy" | "run" | "undo" | "updates" | "conflicts" | "signIn" | "library" | "moveLibrary" | "getFrameworks" | "updateAll" | "checkUpdate" | "deployOne" | "requirements" | "addProject"
     | "sectionOn" | "newSection" | "renameSection" | "deleteSection" | "moveSection" | "pickSection" | "putIn" | "place" | "fold" | "sectionMoveMods" | "sectionRemoveMods"
     | "loadoutView" | "loadoutNew" | "loadoutRename" | "loadoutDelete" | "loadoutActivate" | "loadoutExport" | "loadoutImport"
     | "groupOn" | "groupMove" | "groupSection" | "groupNexus" | "groupCheck" | "groupRemove" | "placeGroup"
@@ -251,7 +255,7 @@ export function renderPage(d: PageData, csp: string): string {
       { m: { action: "nexus", id: r.id }, icon: "nexus", title: "Open on Nexus", cls: r.nexusId ? "" : "blank" },
       { m: { action: "remove", id: r.id }, icon: "remove", title: r.versions.length > 1 ? `Remove version ${r.version} from Library` : "Remove from Library", cls: "danger" },
     ] as { m: PageMessage; icon: string; title: string; off?: boolean; cls?: string }[];
-    const text = `${r.group ? `${groupName.get(r.group) ?? ""} ` : ""}${r.name} ${r.versions.map((v) => v.version).join(" ")} ${kindTags(r.kinds, r.fomod).join(" ")} ${r.status}`.toLowerCase();
+    const text = `${r.group ? `${groupName.get(r.group) ?? ""} ` : ""}${r.name} ${r.versions.map((v) => v.version).join(" ")} ${kindTags(r.kinds, r.fomod).join(" ")} ${r.status}${r.project ? " project" : ""}`.toLowerCase();
     // The version cell: a dropdown when there is anything to choose, the version alone otherwise.
     const versionCell =
       r.versions.length > 1 || r.update
@@ -269,9 +273,9 @@ export function renderPage(d: PageData, csp: string): string {
       status: `<td class="${statusClass} col-status">${r.needs ? `<a class="upd need" data-msg='${msg({ action: "requirements", id: r.id })}' title="See what it needs and get it">needs ${r.needs} mod${r.needs === 1 ? "" : "s"}</a>` : ""}${r.review ? `<a class="st" data-msg='${msg({ action: "reviewFomod", id: r.id })}' title="Open the installer for the downloaded update">${esc(r.status)}</a>` : r.needsDeploy || r.changed ? `<a class="st" data-msg='${msg({ action: "changes", id: r.id })}' title="What the next deploy does for this mod">${esc(r.status)}</a>` : esc(r.status)}${r.update ? `<a class="upd" data-msg='${msg({ action: "update", id: r.id })}' title="Download ${esc(r.update)} from Nexus and put it in this mod's place">update ${esc(r.update)} available</a>` : ""}</td>`,
     };
     // data-name to data-status are what a click on a heading sorts by.
-    return `<tr draggable="true" data-id="${esc(r.id)}" data-group="${esc(section)}"${r.group ? ` data-pg="${esc(r.group)}"` : ""} data-facets="${facetsOf(r).join(" ")}" data-text="${esc(text)}" data-name="${esc(r.name)}" data-ver="${esc(r.version)}" data-kind="${esc(kindTags(r.kinds, r.fomod).join(" "))}" data-size="${r.size}" data-added="${r.added}" data-updated="${r.updated}" data-status="${esc(r.status)}" class="${r.enabled ? "" : "offrow"}">
+    return `<tr draggable="true" data-id="${esc(r.id)}" data-group="${esc(section)}"${r.group ? ` data-pg="${esc(r.group)}"` : ""} data-facets="${facetsOf(r).join(" ")}" data-text="${esc(text)}" data-name="${esc(r.name)}" data-ver="${esc(r.version)}" data-kind="${esc(kindTags(r.kinds, r.fomod).join(" "))}" data-size="${r.size}" data-added="${r.added}" data-updated="${r.updated}" data-status="${esc(r.status)}" class="${[r.enabled ? "" : "offrow", r.project ? "projrow" : ""].join(" ").trim()}">
 <td class="chk"><input type="checkbox" ${r.enabled ? "checked" : ""} data-msg='${msg({ action: "toggle", id: r.id })}' title="${r.enabled ? "Turn off" : "Turn on"}"></td>
-<td class="name${r.group ? " child" : ""}"><a data-msg='${msg({ action: "details", id: r.id })}'>${esc(r.name)}</a></td>
+<td class="name${r.group ? " child" : ""}"><a data-msg='${msg({ action: "details", id: r.id })}'>${esc(r.name)}</a>${r.project ? ` <span class="proj" title="Open in this window">open project</span>` : ""}</td>
 ${PageColumns.map((c) => cells[c.id]).join("\n")}
 <td class="acts">${buttons.map((b) => `<button class="ico ${b.cls ?? ""}" data-msg='${msg(b.m)}' title="${esc(b.title)}" aria-label="${esc(b.title)}" ${b.off ? "disabled" : ""}>${icon(b.icon)}</button>`).join("")}</td>
 </tr>`;
@@ -435,6 +439,9 @@ input[type=checkbox] { accent-color: var(--yellow); width: 15px; height: 15px; c
 .empty { padding: 24px 8px; color: var(--dim); }
 .setup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; color: var(--dim); }
 .note { border: 1px solid var(--yellow); color: var(--yellow); padding: 8px 12px; margin-bottom: 12px; }
+.projline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px solid var(--cyan); color: var(--cyan); padding: 6px 12px; margin-bottom: 12px; } .projline b { color: var(--fg); font-weight: 600; }
+.proj { font-family: var(--vscode-editor-font-family); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border: 1px solid var(--cyan); color: var(--cyan); margin-left: 6px; white-space: nowrap; }
+tr.projrow td.chk { box-shadow: inset 2px 0 0 var(--cyan); }
 .colpick { position: relative; } #cols.active { color: var(--yellow); border-color: var(--yellow); }
 .colmenu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 200px; padding: 6px 0; background: var(--vscode-menu-background, var(--vscode-editor-background, #14161d)); color: var(--vscode-menu-foreground, var(--fg)); border: 1px solid var(--vscode-menu-border, var(--line)); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
 .colmenu label { display: flex; align-items: center; gap: 8px; padding: 4px 12px; cursor: pointer; white-space: nowrap; } .colmenu label:hover { color: var(--yellow); }
@@ -459,6 +466,7 @@ ${PageColumns.map((c) => `table.hide-${c.id} .col-${c.id} { display: none; }`).j
 </div>
 ${d.vortex ? `<div class="note">Vortex manages this game folder. Purge in Vortex before deploying with EDGEdeck.</div>` : ""}
 ${d.setup.length ? `<div class="setup"><span>Set up:</span>${d.setup.map((s) => `<button data-msg='${msg({ action: "setup", id: s.id })}' title="${esc(s.detail)}">${esc(s.label)}</button>`).join("")}</div>` : ""}
+${d.project ? `<div class="projline"><span>The open project <b>${esc(d.project.name)}</b> is not in the library${d.project.packed ? "" : ", and has no packed files yet: pack it in REDcode first"}.</span><button data-msg='${msg({ action: "addProject" })}' title="Follows each pack">Add from REDcode project</button></div>` : ""}
 <div class="loadouts">
   <span class="ltitle">Loadout</span>
   <select id="loadout" title="The loadout this page shows. The active one is what the game gets on the next deploy; another can be edited here without touching the game.">${d.loadouts
