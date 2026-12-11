@@ -12,7 +12,7 @@ EDGEdeck is a mod manager for Cyberpunk 2077 that runs inside VS Code and REDcod
 
 ## Roadmap status
 
-As of 0.28.0 (2026-10-22). EDGEdeck manages the owner's two PCs. It is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=edgemodders.edgedeck) and [Open VSX](https://open-vsx.org/extension/edgemodders/edgedeck) (preview), and each release's `.vsix` is on the [releases page](https://github.com/Edgemodders/EDGEdeck/releases).
+As of 0.28.0 (2026-10-22). EDGEdeck manages the owner's two PCs. It is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=edgemodders.edgedeck) and [Open VSX](https://open-vsx.org/extension/edgemodders/edgedeck), and each release's `.vsix` is on the [releases page](https://github.com/Edgemodders/EDGEdeck/releases).
 
 | Phase | Status |
 |---|---|

@@ -10,7 +10,7 @@ How to use EDGEdeck, from install to a modded game. EDGEdeck is a mod manager fo
 
 EDGEdeck runs on Windows, in [VS Code](https://code.visualstudio.com/) 1.80 or later or in [VSCodium](https://vscodium.com/). It is a VS Code extension, not a game mod: never install it with Vortex.
 
-**From a store (recommended).** In VS Code, open the Extensions view (`Ctrl+Shift+X`), search for **EDGEdeck** and click Install. It is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=edgemodders.edgedeck) and [Open VSX](https://open-vsx.org/extension/edgemodders/edgedeck) (VSCodium's store) as a preview, and updates itself from there.
+**From a store (recommended).** In VS Code, open the Extensions view (`Ctrl+Shift+X`), search for **EDGEdeck** and click Install. It is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=edgemodders.edgedeck) and [Open VSX](https://open-vsx.org/extension/edgemodders/edgedeck) (VSCodium's store), and updates itself from there.
 
 **From a file.** Each release's `edgedeck-<version>.vsix` is on the [releases page](https://github.com/Edgemodders/EDGEdeck/releases). Install it from a terminal:
 
@@ -50,7 +50,7 @@ The sidebar view is one list in three groups: **Set up** while anything is missi
 - **The line after the name** shows the version, how many other versions are in the library, the size, and the status: `deployed`, `not deployed yet`, `off`, `off, still deployed`, `changed in game folder`, `update 1.2 available`, `loses 3 archive files`.
 - **Click a mod** for its detail panel: the files it deploys, its conflicts by file path and inside archives, and buttons for turn on, **Deploy this mod** or **Undeploy** (see [One mod at a time](#one-mod-at-a-time)), move, open folder, Rename, Open on Nexus, Update and Remove.
 - **Expand a mod** for the folders it deploys into and the files in them. Click a file to open the library copy. Hover anything for a card with size, dates, where it deploys and where it came from.
-- **Hover a row** for its buttons: Move up, Move down and Switch version. The mod higher in the list wins a conflict. Right-click for the rest: Deploy this mod, Undeploy, Details, Open on Nexus Mods, Reveal in File Explorer, Reveal in Game Folder, Rename, Remove, and, when a REDcode project is open, Add to REDcode project.
+- **Hover a row** for its buttons: Move up, Move down and Switch version. The mod higher in the list wins a conflict. Right-click for the rest: Deploy this mod, Undeploy, Details, Open on Nexus Mods, Reveal in File Explorer, Reveal in File Explorer (Game Folder), Rename, Remove, and, when a REDcode project is open, Add to REDcode project.
 - **Rename** (right-click, or F2 on the selected row) gives a mod a name of your own in EDGEdeck. Every version of it gets the name, and new versions take it when they arrive. Its files and the game do not change. Rename to an empty name to go back to the first one.
 
 ### Add to REDcode project
@@ -61,7 +61,7 @@ An `.archive` that is not in your library, such as one a contributor sent you, g
 
 Another author's assets are theirs; check the mod's permissions on Nexus before you ship them.
 
-The view's title bar has **Open EDGEdeck**, **Add mod**, **Deploy**, **Run game**, **Nexus: check for updates**, **Switch loadout**, **Refresh** and an eye, **Hide mods that are off**. With it on, the list shows only the mods that are on: a page group keeps only its files that are on, a section with nothing on is left out, the section headers still count every mod, and a line above the list says how many are hidden. Click the eye again (**Show all mods**) to see them all; EDGEdeck remembers the choice. The EDGEdeck page has its own filters and is not affected. The view's `...` menu holds the rest: Show conflicts, Show pending changes, Nexus sign in, Import from Vortex, Undo deploy (after a deploy), Nexus: add from a link, Add from REDcode project, Get REDbridge, Open library folder, Pick the game folder, Show log, the loadout commands (Switch loadout, Save as new loadout, Export the active loadout, Import a loadout), Get the frameworks, Update all and Move library. Every command is also in the command palette (`Ctrl+Shift+P`) under **EDGEdeck:**.
+The view's title bar has **Open EDGEdeck**, **Add mod**, **Deploy**, **Run game**, **Nexus: check for updates**, **Switch loadout**, **Refresh** and an eye, **Hide mods that are off**. With it on, the list shows only the mods that are on: a page group keeps only its files that are on, a section with nothing on is left out, the section headers still count every mod, and a line above the list says how many are hidden. Click the eye again (**Show all mods**) to see them all; EDGEdeck remembers the choice. The EDGEdeck page has its own filters and is not affected. The view's `...` menu holds the rest: Show conflicts, Show pending changes, Nexus sign in, Import from Vortex, Undo deploy (after a deploy), Nexus: add from a link, Add from REDcode project, Get REDbridge, Reveal Library in File Explorer, Pick the game folder, Show log, the loadout commands (Switch loadout, Save as new loadout, Export the active loadout, Import a loadout), Get the frameworks, Update all and Move library. Every command is also in the command palette (`Ctrl+Shift+P`) under **EDGEdeck:**.
 
 ### The Frameworks group
 
@@ -151,6 +151,15 @@ The detail panel of a mod shows the same for that mod only, and a row's status s
 
 Signed in, EDGEdeck asks Nexus once a day whether any mod with a Nexus id has a newer file, and the row shows `update 1.2 available`. Click it, confirm, and the new version downloads, takes the old one's place and goes on if the old one was on. The old version stays in the library until you remove it. **Nexus: check for updates** runs the check now. The setting `edgedeck.nexusCheckUpdatesOnStart` turns the daily check off.
 
+### Requirements
+
+After a mod comes in from Nexus (a Mod manager download, or Update), EDGEdeck asks Nexus what it needs, and what those need in turn, and says what your library lacks, for example "AMM needs 3 mods you don't have: ArchiveXL, Cyber Engine Tweaks and Appearance Runtime Plugin." **Get them** brings them in, on; **Choose...** picks some; **Not now** leaves it. A requirement in the library but off is turned on. Nothing reaches the game until you deploy. Asking Nexus needs no sign-in.
+
+- The frameworks (RED4ext, CET, redscript, ArchiveXL, TweakXL, Codeware) come from their GitHub releases. Other mods come from Nexus as their newest main file; you pick one when a mod has several.
+- A Premium account downloads them all at once. A free account goes through the site's **Mod manager download** button: EDGEdeck opens each page in turn and moves on when its download arrives. Cancel stops the rest; what came in stays.
+- A mod that is on and lacks a requirement says `needs 2 mods` in red, first in its status. On the EDGEdeck page the words are a link, and the **Needs mods** filter lists those mods. The details have a Needs list. Links outside Nexus are listed to get by hand, and Phantom Liberty is checked against the game folder.
+- **Check requirements** (right-click menu, details, or the status link) asks again for any mod with a Nexus id. The mods that are on are asked about once a day; the setting `edgedeck.checkRequirements` turns that, and the check after a download, off.
+
 ## 9. Disk space
 
 Sizes show next to every mod, folder and file in the Mods view, in the page's Size column, and in the page footer: `Disk: 160 MB in mods, 1.9 MB in kept downloads`.
@@ -183,13 +192,14 @@ Open Settings (`Ctrl+,`) and search for `edgedeck`.
 | `edgedeck.dotnetRoot` | empty | A .NET root for the REDbridge process only. Empty means the per-user .NET 10 runtime. Never set `DOTNET_ROOT` for your whole account; it breaks Vortex. |
 | `edgedeck.launch` | `auto` | How **Run game** starts the game: `auto` (through Steam for a game in a Steam library, else the exe), `steam`, or `exe` (`bin\x64\Cyberpunk2077.exe`). Every way adds `-modded`, which REDmod mods need. |
 | `edgedeck.nexusCheckUpdatesOnStart` | on | The daily Nexus update check. |
+| `edgedeck.checkRequirements` | on | Ask Nexus what a mod needs after it comes in, and the mods that are on once a day. Check requirements still asks when it is off. |
 | `edgedeck.nexusClientId` | empty | The OAuth client id Nexus assigns to EDGEdeck. With it, sign in happens in the browser and renews itself. |
 | `edgedeck.vortexStagingPath` | empty | Where Vortex keeps its mods, for Import from Vortex. Empty means EDGEdeck searches the usual places and asks when it finds none. |
 | `edgedeck.nexusApplication` | empty | The application slug for Nexus's older single sign-on, used when there is no client id. |
 
 ## 12. The library folder
 
-Everything EDGEdeck knows is in plain files under the library folder, `%USERPROFILE%\EDGEdeck` by default. **Open library folder** in the view's menu opens it.
+Everything EDGEdeck knows is in plain files under the library folder, `%USERPROFILE%\EDGEdeck` by default. **Reveal Library in File Explorer** in the view's menu opens it.
 
 | Folder or file | Contents |
 |---|---|
@@ -221,6 +231,8 @@ edgedeck undo
 edgedeck changes                 files changed in the game folder since the deploy
 edgedeck pending                 what the next deploy does, and why
 edgedeck conflicts               conflicts by file path (archive conflicts need the extension)
+edgedeck requirements <id>       what a mod needs, down every level, and what the library has
+                                 (a mod id or a Nexus id; asks Nexus, no sign-in)
 edgedeck loadout save <name> | load <name or file> | list
 edgedeck vortex list | import
 edgedeck mcp                     serve the same verbs as MCP tools over stdio

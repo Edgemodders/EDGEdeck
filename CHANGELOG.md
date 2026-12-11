@@ -13,6 +13,22 @@ How to keep it:
 
 ## Unreleased
 
+## 0.35.0 (2026-12-10)
+
+<!-- nexus
+New: Requirements: after a Nexus download, EDGEdeck says what the mod needs that you lack and can get it for you
+New: Frameworks come from GitHub, other requirements from Nexus; asking Nexus needs no sign-in
+New: A mod that lacks a requirement says "needs N mods" in red, with a Needs mods filter and Check requirements
+New: Click a column heading on the EDGEdeck page to sort by it; click again to reverse, a third time for load order
+New: A dim line on each column edge of the EDGEdeck page shows where to drag to resize
+Changed: No longer marked as a preview on the VS Code Marketplace and Open VSX
+Changed: Mods imported from Vortex arrive on; adding a folder that holds a WolvenKit project adds the project
+Changed: Reveal in File Explorer, Reveal in File Explorer (Game Folder) and Reveal Library in File Explorer
+Fixed: REDmod mods were never prepared when the game's path has a space, as every Steam install has
+Fixed: Reinstalling a FOMOD mod with other options could fail with EPERM; Vortex import finds mods by page name
+Fixed: EDGEquest's .quest.yaml and .happening.yaml files are no longer put in r6/tweaks
+-->
+
 **New**
 
 - Requirements: after a mod comes in from Nexus (a Mod manager download, or Update), EDGEdeck asks Nexus what it needs, and what those need in turn, and says what your library lacks: "AMM needs 3 mods you don't have: ArchiveXL, Cyber Engine Tweaks and Appearance Runtime Plugin." **Get them** brings them in, on; **Choose...** picks some; **Not now** leaves it. A requirement that is in the library but off is turned on. Nothing reaches the game until you deploy. Asking Nexus needs no sign-in.
