@@ -12,6 +12,8 @@ import { classify } from "./classifier";
 import { removeTemp } from "./extract";
 import fsx, { electronFs } from "./fsx";
 import { linkFromQuery, nxmFromQuery } from "./nxm";
+import { activeViewType } from "./wiki";
+import { wikiPageForTab } from "./wikiPages";
 
 export async function run(): Promise<void> {
   // A .asar file in a mod (REDnode's host has resources\app.asar): Electron's node:fs reads it as a
@@ -54,7 +56,7 @@ export async function run(): Promise<void> {
   assert.ok(ext.isActive, "extension did not activate");
 
   const commands = await vscode.commands.getCommands(true);
-  for (const c of ["edgedeck.addMod", "edgedeck.importVortex", "edgedeck.addProject", "edgedeck.saveLoadout", "edgedeck.loadLoadout", "edgedeck.exportLoadout", "edgedeck.importLoadout", "edgedeck.nexusSignIn", "edgedeck.nexusSignOut", "edgedeck.nexusSetKey", "edgedeck.deploy", "edgedeck.runGame", "edgedeck.undo", "edgedeck.rename", "edgedeck.remove", "edgedeck.details", "edgedeck.checkConflicts", "edgedeck.openPage", "edgedeck.suggestTheme", "edgedeck.showChanges", "edgedeck.getBridge", "edgedeck.pickGame", "edgedeck.setup", "edgedeck.hideSetupStep", "edgedeck.mcpSetup", "edgedeck.updateBridge", "edgedeck.addToProject", "edgedeck.addArchiveToProject", "edgedeck.switchVersion", "edgedeck.moveUp", "edgedeck.moveDown", "edgedeck.openInExplorer", "edgedeck.openLibrary", "edgedeck.moveLibrary", "edgedeck.getFrameworks", "edgedeck.updateAll", "edgedeck.reviewFomod", "edgedeck.importFomodChoices", "edgedeck.refresh", "edgedeck.showLog"]) {
+  for (const c of ["edgedeck.addMod", "edgedeck.importVortex", "edgedeck.addProject", "edgedeck.saveLoadout", "edgedeck.loadLoadout", "edgedeck.exportLoadout", "edgedeck.importLoadout", "edgedeck.nexusSignIn", "edgedeck.nexusSignOut", "edgedeck.nexusSetKey", "edgedeck.deploy", "edgedeck.runGame", "edgedeck.undo", "edgedeck.rename", "edgedeck.remove", "edgedeck.details", "edgedeck.checkConflicts", "edgedeck.openPage", "edgedeck.suggestTheme", "edgedeck.showChanges", "edgedeck.getBridge", "edgedeck.pickGame", "edgedeck.setup", "edgedeck.hideSetupStep", "edgedeck.mcpSetup", "edgedeck.updateBridge", "edgedeck.addToProject", "edgedeck.addArchiveToProject", "edgedeck.switchVersion", "edgedeck.moveUp", "edgedeck.moveDown", "edgedeck.openInExplorer", "edgedeck.openLibrary", "edgedeck.moveLibrary", "edgedeck.getFrameworks", "edgedeck.updateAll", "edgedeck.reviewFomod", "edgedeck.importFomodChoices", "edgedeck.refresh", "edgedeck.showLog", "edgedeck.wiki", "edgedeck.wiki.mods", "edgedeck.wiki.editor"]) {
     assert.ok(commands.includes(c), `command ${c} not registered`);
   }
 
@@ -92,6 +94,8 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand("edgedeck.openPage");
   await new Promise((r) => setTimeout(r, 500));
   assert.ok(vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => t.label)).includes("EDGEdeck"), "no EDGEdeck tab");
+  // Its book button opens the page's own heading: the view type as VS Code reports it maps to it.
+  assert.equal(wikiPageForTab(activeViewType()), "edgedeck/mods-view.html#the-edgedeck-page", `the page's tab maps to another wiki page (view type ${activeViewType()})`);
 
   // Details for the mod opens a webview panel without throwing.
   await vscode.commands.executeCommand("edgedeck.details", { type: "mod", mod: JSON.parse(fs.readFileSync(path.join(modDir, "mod.json"), "utf8")) });

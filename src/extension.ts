@@ -35,6 +35,7 @@ import { holdsLibrary, moveLibrary, moveTarget, sameDrive } from "./libraryMove"
 import { addMod, defaultLibraryPath, downloadsFolder, keepDownload, loadLibrary, modFolder, placeAbove, removeMod, saveLibrary, saveMod, sourcePath, type Library, type ModInfo, type ModSource } from "./library";
 import { activeLoadout, deleteLoadout, exportLoadout, findLoadout, importLoadout, listLoadouts, loadoutNameProblem, loadoutState, makeActive, newLoadout, readLoadout, renameLoadout, saveLoadout, setInLoadout, syncActiveLoadout } from "./loadouts";
 import { ModsView, type ModNode, type SetupStep } from "./modsView";
+import { registerWiki } from "./wiki";
 import { md5OfFile } from "./fileBytes";
 import { AlreadyUnderWay, single as singleBase, type SingleOptions } from "./single";
 import { DownloadCancelled, DownloadQueue, downloadsAtOnce, progressText, SpeedMeter } from "./downloads";
@@ -94,6 +95,7 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
   conflictsPanel = new ConflictsPanel((m) => run(() => conflictsAction(m)));
   modsPage = new ModsPage((m) => run(() => pageAction(m)));
   changesPanel = new ChangesPanel((m) => run(() => changesAction(m)));
+  registerWiki(context);
 
   context.subscriptions.push(
     log,

@@ -385,10 +385,38 @@
         "command": "edgedeck.addArchiveToProject",
         "title": "Add to REDcode project",
         "category": "EDGEdeck"
+      },
+      {
+        "command": "edgedeck.wiki",
+        "title": "Open the Wiki",
+        "category": "EDGEdeck",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgedeck.wiki.mods",
+        "title": "Open the Mods View in the Wiki",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgedeck.wiki.editor",
+        "title": "Open This Page in the Wiki",
+        "icon": "$(book)"
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "edgedeck.wiki.editor",
+          "when": "activeCustomEditorId =~ /^edgedeck\\./ || activeWebviewPanelId =~ /edgedeck\\./",
+          "group": "navigation@99"
+        }
+      ],
       "view/title": [
+        {
+          "command": "edgedeck.wiki.mods",
+          "when": "view == edgedeck.mods",
+          "group": "navigation@9"
+        },
         {
           "command": "edgedeck.openPage",
           "when": "view == edgedeck.mods",
@@ -644,6 +672,14 @@
       ],
       "commandPalette": [
         {
+          "command": "edgedeck.wiki.mods",
+          "when": "false"
+        },
+        {
+          "command": "edgedeck.wiki.editor",
+          "when": "false"
+        },
+        {
           "command": "edgedeck.hideOff",
           "when": "!edgedeck.hideOff"
         },
@@ -849,6 +885,7 @@
     "package": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --no-dependencies --target win32-x64 --readme-path docs/marketplace.md --out dist/",
     "test:ui": "node scripts/ui-test.mjs",
     "release:notes": "node scripts/release-notes.mjs",
+    "check:wiki": "node scripts/wiki-check.mjs",
     "release": "gh workflow run release.yml --ref main -f release=true -f nexus=true",
     "release:nexus": "gh workflow run release.yml --ref main -f release=true -f nexus=true"
   },

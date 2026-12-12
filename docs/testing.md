@@ -74,10 +74,19 @@ Downloads a VS Code build into `.vscode-test/` once (about 350 MB), then runs `s
 | Check | Expected |
 |---|---|
 | Activation | `edgemodders.edgedeck` activates |
-| Commands | The 38 it lists are registered |
+| Commands | The 43 it lists are registered |
 | Library | Created on refresh |
 | Deploy | A hand-made mod deploys without a dialog: the archive in the game, a manifest, `modlist.txt` reading `UiTest.archive` |
 | Views | Check conflicts opens Conflicts, Show changes opens Pending changes, Open page opens EDGEdeck, Details opens |
+| Wiki button | The EDGEdeck page's tab, as VS Code reports it (`mainThreadWebview-edgedeck.page`), maps to `mods-view.html#the-edgedeck-page` |
+
+### Wiki links
+
+```powershell
+npm run check:wiki
+```
+
+Checks the book buttons' pages (`src/wikiPages.ts`): each of EDGEdeck's editor tabs maps to its page, every view has a page and a button, and every page and heading the buttons open exists on the live wiki (https://edgemodders.ai/wiki/). Run it when the wiki's EDGEdeck pages change, and before a release. Expected: `all passed`. First run 2026-12-11: 15 of 15.
 
 ### Release workflow
 
@@ -194,6 +203,7 @@ Every hand test through 0.29.4 has passed (2026-11-01), tests 16 to 19 for 0.30.
 | 51 | **A project folder added as a folder** | 0.35.0 (#18) | **Add mod** > A folder, picking a folder that holds a `.cpmodproj` with `packed/`, `tests/` and a `.quest.yaml` beside it. **Expect:** it is added as the project (source project, files from `packed/` only), the same as **Add from REDcode project**; nothing from `tests/`, no `r6/tweaks` file. The same folder through `edgedeck add <folder>` says it "is a project" and installs its packed output. Smoke covers the command line. Run by script on 12-04 at 6032811 (the EDGEweb session, a copy of EDGEquest_Q2's project file with `packed\`, `tests\x.archive` and `story.quest.yaml`): the command line said the folder "is a project" and installed `archive/pc/mod/proj51.archive` only; in the editor, Add mod > A folder gave "EDGEquest_Q2 added from its project.", source project, the one packed file, nothing from `tests\` and no `r6/tweaks` file; as expected. Waiting for the owner |
 | 52 | **Reveal in File Explorer wording** | 0.35.0 (#17) | Right-click a mod in the Mods view, and open the view's `...` menu. **Expect:** **Reveal in File Explorer** (the mod's library folder), **Reveal in File Explorer (Game Folder)** (deployed mods: its files in the game), and in the `...` menu **Reveal Library in File Explorer**; each opens File Explorer where it says. On the EDGEdeck page the row's folder button's tooltip says Reveal in File Explorer. Run by script on 12-04 at 6032811 (the EDGEweb session): the three names where expected; Reveal Library opened the library folder, a mod's Reveal in File Explorer its library folder, and (Game Folder) on a mod not deployed said "ArchiveXL is not in the game folder yet; deploy to put it there." and opened nothing; as expected. (Game Folder) on deployed mods run by script on 12-05 (the EDGEweb session, code as at a3a5af3, a scratch library, a fake game folder): a mod with one file opened its folder with the file selected; a mod whose files spread over `r6\scripts\B52` and its `sub` folder opened `r6\scripts\B52`; the tree's `r6/scripts` folder node opened `r6\scripts`, and each file node opened its own folder with the file selected; a mod turned off and deployed said "Mod A is not in the game folder: the mod is off." and opened nothing; as expected. The tree has one level of folder nodes (`r6/scripts`), with deeper folders as each file's label, by design since 0.13.0; the step as sent assumed a `sub` folder node. Waiting for the owner |
 | 55 | **The open project on the EDGEdeck page** | 0.36.0 | Open a folder holding a packed REDcode project that is not in the library, and open the EDGEdeck page. **Expect:** a cyan line above the Loadout bar, "The open project <name> is not in the library.", with **Add from REDcode project**; the button adds it and the line goes. **Expect:** its row has a cyan **open project** tag by the name and a cyan bar at its left edge; typing `project` in the search finds it. Close the folder (or open another workspace): the tag goes. With an unpacked project, the line adds "and has no packed files yet: pack it in REDcode first". Look: do the tag and the line read as one mark, without crowding the row? This session checked both forms in Chrome against the page rendered with made-up mods; the owner's F5 run of 12-11 had it in the build, its words about the Needs table only. Waiting for the owner |
+| 56 | **The wiki button** (#19) | `main` after 0.36.0 | Hover the Mods view's title bar. **Expect:** a book button at the right end, tooltip "Open the Mods View in the Wiki"; it opens https://edgemodders.ai/wiki/edgedeck/mods-view.html at "The Mods view" in an editor tab with back, forward and open-in-browser buttons. Open the EDGEdeck page, a mod's page, Pending changes and Conflicts: each tab's title bar has the book button ("Open This Page in the Wiki"), opening the page's heading for that tab (the EDGEdeck page, the detail panel, Check before you deploy, the Conflicts page). **EDGEdeck: Open the Wiki** in the Command Palette opens EDGEdeck's front page; the two button commands are not in the palette. Look: does the book sit at the right end of the view's buttons, as in REDcode? Checked by script on 12-11: the tab mapping in a real VS Code (`mainThreadWebview-edgedeck.page`, `...changes`) and every page and heading on the live wiki (`npm run check:wiki`); the full UI test stopped at its deploy step while the game ran. Waiting for the owner |
 
 ### Test 30, step by step
 

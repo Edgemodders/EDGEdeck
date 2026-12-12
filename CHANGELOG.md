@@ -13,6 +13,10 @@ How to keep it:
 
 ## Unreleased
 
+**New**
+
+- A book button on the Mods view's title bar opens its page of the EDGE wiki in an editor tab; the same button on EDGEdeck's own tabs (the EDGEdeck page, a mod's page, Pending changes, Conflicts, the FOMOD installer) opens the page about that tab, and **EDGEdeck: Open the Wiki** opens EDGEdeck's front page (https://edgemodders.ai/wiki/edgedeck/index.html), as REDcode's button does
+
 ## 0.36.0 (2026-12-11)
 
 <!-- nexus
