@@ -243,7 +243,7 @@ export function renderPage(d: PageData, csp: string): string {
           ? `Deploy ${r.name} only: its changes go into the game now, other mods' changes keep waiting`
           : `Deploy ${r.name} only: turn it on and put it in the game now, other mods' changes keep waiting`;
     const buttons = [
-      { m: { action: "deployOne", id: r.id }, icon: r.oneMod ?? "deploy", title: r.oneMod ? oneTitle : "", cls: r.oneMod ? `one ${r.oneMod}${r.oneMod === "deploy" && r.enabled && r.needsDeploy ? " upd" : ""}` : "blank" },
+      { m: { action: "deployOne", id: r.id }, icon: r.oneMod ?? "deploy", title: r.oneMod ? oneTitle : "", cls: r.oneMod ? `one${r.oneMod === "deploy" && r.enabled && r.needsDeploy ? " upd" : ""}` : "blank" }, // never the class `deploy`: the top bar's yellow Deploy button has it
       { m: { action: "details", id: r.id }, icon: "details", title: "Details" },
       { m: { action: "moveUp", id: r.id }, icon: "up", title: r.group ? "Move up: wins conflicts against the file above" : "Move up: wins conflicts against the mod above", off: first },
       { m: { action: "moveDown", id: r.id }, icon: "down", title: "Move down", off: last },

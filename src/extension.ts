@@ -44,7 +44,7 @@ import { ApiKeysPage, hasWebSocket, signIn } from "./nexusSso";
 import { fetchUser, needsRefresh, OAuthTokens, refreshTokens, signInWithOAuth, tokenUser } from "./nexusOAuth";
 import { currentEdgemodsHandler, currentNxmHandler, describeHandler, edgemodsCommand, EdgemodsScheme, forwarderCommand, linkFromQuery, nxmFromQuery, nxmReadError, parseNxm, readForwarder, registerEdgemodsHandler, registerNxmHandler, unregisterEdgemodsHandler, unregisterNxmHandler, UriAuthority, type LinkTarget } from "./nxm";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
-import { addToProject, classifyProject, findProjectFile, installProject, projectMod, projectName, sameNameMod, syncProjects, type BesideHow, type InstallProjectResult } from "./project";
+import { addToProject, classifyProject, findProjectFile, hasPackedFiles, installProject, projectMod, projectName, sameNameMod, syncProjects, type BesideHow, type InstallProjectResult } from "./project";
 import { importFromVortex, importVortexChoices, listVortexMods, readVortexChoices, readVortexNames, vortexDisplayName, vortexStagingCandidates, vortexStateDir, type VortexChoices } from "./vortex";
 
 let library: Library | undefined;
@@ -1190,7 +1190,7 @@ async function pageData() {
     sizes: library ? librarySize(library) : { mods: 0, downloads: 0, backups: 0 },
     frameworks: frameworkNote(),
     setup: state.setup.map((s) => ({ id: s.id, label: s.label, detail: s.detail })),
-    project: projectFile && !followed ? { name: projectName(projectFile), packed: fs.existsSync(path.join(path.dirname(projectFile), "packed")) } : undefined,
+    project: projectFile && !followed ? { name: projectName(projectFile), packed: hasPackedFiles(projectFile) } : undefined,
   };
 }
 

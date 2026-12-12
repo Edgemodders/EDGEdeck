@@ -17,6 +17,11 @@ How to keep it:
 
 - A book button on the Mods view's title bar opens its page of the EDGE wiki in an editor tab; the same button on EDGEdeck's own tabs (the EDGEdeck page, a mod's page, Pending changes, Conflicts, the FOMOD installer) opens the page about that tab, and **EDGEdeck: Open the Wiki** opens EDGEdeck's front page (https://edgemodders.ai/wiki/edgedeck/index.html), as REDcode's button does
 
+**Fixed**
+
+- On the EDGEdeck page, the Deploy button of a mod that is not in the game drew as a solid yellow square, like the big Deploy button; it is a plain arrow again, yellow only while the mod is on and has changes waiting
+- The line for an open REDcode project that is not in the library also says "pack it in REDcode first" when its `packed` folder is there but empty, not only when it is missing
+
 ## 0.36.0 (2026-12-11)
 
 <!-- nexus

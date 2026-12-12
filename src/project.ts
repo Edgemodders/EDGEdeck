@@ -76,6 +76,22 @@ export function packedFolder(projectFile: string): string {
   return path.join(path.dirname(projectFile), "packed");
 }
 
+/** Whether the project's packed folder holds any file: false when it is missing or empty (never packed). */
+export function hasPackedFiles(projectFile: string): boolean {
+  const any = (d: string): boolean => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (!e.isDirectory() || any(path.join(d, e.name))) return true;
+    }
+    return false;
+  };
+  const packed = packedFolder(projectFile);
+  try {
+    return any(packed);
+  } catch {
+    return false;
+  }
+}
+
 /** Classifies a project's packed output. Empty when the project was never packed. */
 export function classifyProject(projectFile: string): Classification {
   const packed = packedFolder(projectFile);
