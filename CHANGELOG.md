@@ -13,6 +13,15 @@ How to keep it:
 
 ## Unreleased
 
+## 0.37.0 (2026-12-13)
+
+<!-- nexus
+New: A book button on the Mods view and on EDGEdeck's tabs opens that part of the EDGE wiki in an editor tab
+New: EDGEdeck: Open the Wiki opens EDGEdeck's front page of the EDGE wiki
+Fixed: A mod's own Deploy button on the EDGEdeck page no longer draws as a solid yellow square
+Fixed: An open REDcode project with an empty packed folder is told to pack in REDcode first
+-->
+
 **New**
 
 - A book button on the Mods view's title bar opens its page of the EDGE wiki in an editor tab; the same button on EDGEdeck's own tabs (the EDGEdeck page, a mod's page, Pending changes, Conflicts, the FOMOD installer) opens the page about that tab, and **EDGEdeck: Open the Wiki** opens EDGEdeck's front page (https://edgemodders.ai/wiki/edgedeck/index.html), as REDcode's button does
