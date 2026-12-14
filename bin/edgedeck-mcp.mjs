@@ -4,7 +4,9 @@
 //
 //   edgedeck-mcp [--library <folder>] [--game <folder>]
 //
-// The library defaults to %USERPROFILE%\EDGEdeck and the game is found through Steam, GOG or Epic.
+// Without --library, the library is the setting edgedeck.libraryPath in VS Code's user settings
+// (%APPDATA%\Code\User\settings.json), else %USERPROFILE%\EDGEdeck. Without --game, the game is the
+// setting edgedeck.gamePath, else the library's remembered game, else found through Steam, GOG or Epic.
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";

@@ -17,6 +17,7 @@ import { addMod, defaultLibraryPath, keepDownload, loadLibrary, modFolder, moveM
 import { activeLoadout, importLoadout, listLoadouts, makeActive, saveLoadout } from "./loadouts";
 import { findProjectFile, installProject, sameNameMod, type BesideHow } from "./project";
 import { modPageUrl } from "./nexus";
+import { vscodeSetting } from "./vscodeSettings";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
 import { loadRequirements, saveRequirements, walkRequirements, walkSummary, walkText } from "./requirements";
 import { formatBytes, librarySize, modSize } from "./sizes";
@@ -46,11 +47,12 @@ export interface Verb<T = unknown> {
 const DefaultGame = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Cyberpunk 2077";
 
 /** Opens the library and settles the game folder the way the extension does: given, remembered, found, default. */
+/** Without --library or --game, the extension's own settings in VS Code are used when set (#20), as the extension does. */
 export function openSession(opts: { library?: string; game?: string; extensionRoot: string }): Session {
-  const libraryRoot = opts.library ?? defaultLibraryPath();
+  const libraryRoot = opts.library ?? vscodeSetting("edgedeck.libraryPath") ?? defaultLibraryPath();
   const lib = loadLibrary(libraryRoot, opts.game ?? "");
   const remembered = lib.info.gamePath && isGameFolder(lib.info.gamePath) ? lib.info.gamePath : undefined;
-  const game = opts.game ?? remembered ?? findGame() ?? DefaultGame;
+  const game = opts.game ?? vscodeSetting("edgedeck.gamePath") ?? remembered ?? findGame() ?? DefaultGame;
   if (opts.game && lib.info.gamePath !== opts.game) {
     lib.info.gamePath = opts.game;
     saveLibrary(lib);

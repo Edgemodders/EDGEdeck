@@ -24,7 +24,8 @@
 //   edgedeck vortex list | import
 //   edgedeck mcp                        serve the same verbs as MCP tools over stdio
 //
-// Options: --library <folder> (default %USERPROFILE%\EDGEdeck), --game <folder> (default: the
+// Options: --library <folder> (default: the setting edgedeck.libraryPath in VS Code's user settings,
+// else %USERPROFILE%\EDGEdeck), --game <folder> (default: the setting edgedeck.gamePath, else the
 // library's remembered game, else the game found through Steam, GOG or Epic), --json.
 
 import { createRequire } from "node:module";

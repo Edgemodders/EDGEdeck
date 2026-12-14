@@ -10,7 +10,7 @@ Windows only, like the game's mod tools. Needs Node.js 20 or newer.
 npx -y @edgemodders/edgedeck-mcp [--library <folder>] [--game <folder>]
 ```
 
-It talks MCP over stdio. The library defaults to `%USERPROFILE%\EDGEdeck`; the game is found through Steam, GOG or Epic. For Claude Code:
+It talks MCP over stdio. Without `--library`, the library is the one the EDGEdeck extension uses (its setting `edgedeck.libraryPath` in VS Code's user settings), else `%USERPROFILE%\EDGEdeck`. Without `--game`, the game is the extension's `edgedeck.gamePath`, else the one the library remembers, else found through Steam, GOG or Epic. For Claude Code:
 
 ```
 claude mcp add edgedeck -- npx -y @edgemodders/edgedeck-mcp

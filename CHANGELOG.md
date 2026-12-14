@@ -13,6 +13,10 @@ How to keep it:
 
 ## Unreleased
 
+**Changed**
+
+- EDGEdeck's MCP server and command line (`@edgemodders/edgedeck-mcp` on npm), started without `--library`, use the library set in the extension's **Library path** setting in VS Code, so an assistant sees a library you moved; the same for the game folder without `--game` (https://github.com/Edgemodders/EDGEdeck/issues/20)
+
 ## 0.37.0 (2026-12-13)
 
 <!-- nexus

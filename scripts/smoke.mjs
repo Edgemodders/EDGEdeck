@@ -986,6 +986,28 @@ console.log("changes: ok");
   console.log("cli: ok");
 }
 
+// No --library or --game: the extension's settings in VS Code's settings.json (JSONC) are used (#20).
+{
+  const settings = path.join(tmp, "vscode-settings.json");
+  const esc = (p) => JSON.stringify(p);
+  fs.writeFileSync(settings, `\uFEFF{\n  // "edgedeck.libraryPath": "C:\\\\nowhere",\n  /* a block comment, with "edgedeck.gamePath": "x" */\n  "edgedeck.libraryPath": ${esc(libRoot)},\n  "edgedeck.gamePath": ${esc(game)},\n  "other": "a,}",\n}\n`);
+  assert.equal(core.vscodeSetting("edgedeck.libraryPath", settings), libRoot);
+  assert.equal(core.vscodeSetting("other", settings), "a,}");
+  assert.equal(core.vscodeSetting("edgedeck.nothing", settings), undefined);
+  assert.equal(core.vscodeSetting("edgedeck.libraryPath", path.join(tmp, "no-such.json")), undefined);
+  const empty = path.join(tmp, "vscode-settings-empty.json");
+  fs.writeFileSync(empty, `{ "edgedeck.libraryPath": "  " }`);
+  assert.equal(core.vscodeSetting("edgedeck.libraryPath", empty), undefined);
+  const bare = (file, ...a) => execFileSync(process.execPath, [path.join(root, "bin", "edgedeck.mjs"), ...a], { encoding: "utf8", env: { ...process.env, EDGEDECK_VSCODE_SETTINGS: file } }).trim();
+  const listed = JSON.parse(bare(settings, "list", "--json"));
+  assert.equal(listed.library, libRoot);
+  assert.equal(listed.game, game);
+  assert.equal(listed.mods.length, lib.mods.length);
+  const other = path.join(tmp, "flag-library");
+  assert.equal(JSON.parse(bare(settings, "--library", other, "--game", game, "list", "--json")).mods.length, 0);
+  console.log("settings from VS Code: ok");
+}
+
 // The MCP server over stdio: the same verbs as tools, through the SDK's client.
 {
   const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
