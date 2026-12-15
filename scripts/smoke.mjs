@@ -280,6 +280,31 @@ assert.equal(r.modsInGame, 3);
   core.removeMod(lib, live);
   core.deploy(lib, game);
   assert.ok(!fs.existsSync(g("red4ext/plugins/Live")), "Live out again");
+
+  // REDnode's apps are mods of their own: one copied in by hand, or that REDnode installed, is an
+  // entry of its own, whole, and never among REDnode's files, on or off.
+  const rn = core.addMod(lib, [placed("red4ext/plugins/REDnode/REDnode.dll"), placed("red4ext/plugins/REDnode/host/main.js")], { name: "REDnode test", source: { type: "folder" } });
+  // The hand copy of REDnode itself, in the way of the deploy: backed up, as any file in the way.
+  for (const rel of ["REDnode.dll", "host/main.js", "host/old.js", "apps/agent/rednode-app.json", "apps/agent/page.html", "apps/agent/mod.mjs"]) write(g(`red4ext/plugins/REDnode/${rel}`), "by hand");
+  assert.equal(core.deploy(lib, game).backedUp, 2);
+  const scan = () => {
+    const m = core.readManifest(game);
+    return { mod: core.strays(lib, m, new core.FolderListings(game)).find((x) => x.name === "REDnode test"), apps: core.unknownInGame(lib, game, m).filter((x) => /rednode/i.test(x.path)).map((x) => [x.path, x.files.length]) };
+  };
+  const agent = [["red4ext/plugins/REDnode/apps/agent", 3]];
+  assert.deepEqual([scan().mod?.files, scan().apps], [["red4ext/plugins/REDnode/host/old.js"], agent], "on: REDnode's old file; the app whole, by itself");
+  // Off and deployed: the backups come back into the game, and that is said.
+  rn.enabled = false;
+  core.saveMod(lib, rn);
+  core.deploy(lib, game);
+  assert.deepEqual([scan().mod?.on, scan().mod?.files], [false, ["REDnode.dll", "host/main.js", "host/old.js"].map((f) => `red4ext/plugins/REDnode/${f}`)], "off: the hand copy that came back");
+  assert.deepEqual(scan().apps, agent, "the app still by itself");
+  core.removeMod(lib, rn);
+  // No REDnode in the library: its folder and the app are two entries, no file in both.
+  const both = core.unknownInGame(lib, game, core.readManifest(game)).filter((x) => /rednode/i.test(x.path));
+  assert.deepEqual(both.map((x) => [x.path, x.files.length]), [["red4ext/plugins/REDnode", 3], ...agent]);
+  fs.rmSync(g("red4ext/plugins/REDnode"), { recursive: true });
+  core.deploy(lib, game);
   console.log("files not from EDGEdeck: ok");
 }
 const modlist = fs.readFileSync(path.join(game, "archive", "pc", "mod", "modlist.txt"), "utf8");

@@ -940,7 +940,7 @@ const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? 
 /** Each thing in the game EDGEdeck did not place, as a line: "REDnode (off, 9,212 files)", "red4ext/plugins/REDswap (2 files)". */
 function strayLines(): string[] {
   return [
-    ...[...state.strays.values()].map((s) => `${s.name} (${s.on ? "older files" : "off"}, ${plural(s.files.length, "file")})`),
+    ...[...state.strays.values()].map((s) => `${s.name} (${s.on ? "on, but " : "off, "}${plural(s.files.length, "file")}${s.on ? " not deployed by EDGEdeck" : ""})`),
     ...state.unknown.map((u) => `${u.path} (${plural(u.files.length, "file")})`),
   ];
 }
@@ -971,26 +971,28 @@ async function strayWarning(): Promise<boolean> {
   refresh();
   const lines = strayLines();
   if (!lines.length) return true;
-  const print = JSON.stringify(lines);
+  // What is there, not how many files: an app that writes into its own folder is still the same set.
+  const print = JSON.stringify([...[...state.strays.values()].map((s) => `${s.key}:${s.on}`), ...state.unknown.map((u) => u.path)]);
   if (globalState.get<string>("edgedeck.strayAccepted") === print) return true;
   const a = await vscode.window.showWarningMessage(
     "These are in the game folder, but EDGEdeck did not put them there. The game loads them whatever EDGEdeck's list says.",
-    { modal: true, detail: `${listSome(lines)}\n\nTake them out moves them into the library's taken-out folder; nothing is deleted.` },
-    "Take them out",
+    { modal: true, detail: `${listSome(lines)}\n\nTake out... lets you pick which to move into the library's taken-out folder; nothing is deleted.` },
+    "Take out...",
     "Start anyway",
   );
   if (a === "Start anyway") {
     void globalState.update("edgedeck.strayAccepted", print);
     return true;
   }
-  if (a === "Take them out") return takeOutCommand({ all: true });
+  if (a === "Take out...") return takeOutCommand({ all: true });
   return false;
 }
 
 /**
  * Take out of the game: files EDGEdeck did not put there, moved into `<library>/taken-out/<time>/`
- * with their game paths, after one modal. A mod's (`mod`), the folders of no mod (`unknown`), or both
- * (`all`). True when they were moved.
+ * with their game paths. One mod's (`mod`) after one modal; the folders of no mod (`unknown`), or both
+ * (`all`), from a list to tick, since some may be there on purpose (a REDnode app REDnode installed):
+ * only mods that are off start ticked. True when they were moved.
  */
 async function takeOutCommand(what: { mod?: ModInfo; unknown?: boolean; all?: boolean }): Promise<boolean> {
   if (!library) return false;
@@ -999,20 +1001,38 @@ async function takeOutCommand(what: { mod?: ModInfo; unknown?: boolean; all?: bo
   refresh();
   const mods = what.mod ? [state.strays.get(familyKey(what.mod))].filter((s): s is Stray => !!s) : what.all ? [...state.strays.values()] : [];
   const unknown = what.unknown || what.all ? state.unknown : [];
-  const files = [...mods.flatMap((s) => s.files), ...unknown.flatMap((u) => u.files)];
-  if (!files.length) {
+  if (!mods.length && !unknown.length) {
     void vscode.window.showInformationMessage("Nothing in the game folder here that EDGEdeck did not put there.");
     return false;
   }
   if (!(await gameClosed("taking files out of the game"))) return false;
   const dest = takenOutFolder(library.root);
-  const one = mods.length === 1 && !unknown.length ? mods[0] : undefined;
-  const question = one
-    ? `${plural(one.files.length, "file")} of ${one.name} ${one.files.length === 1 ? "is" : "are"} in the game folder, but EDGEdeck did not put ${one.files.length === 1 ? "it" : "them"} there (copied by hand or by another tool)${one.on ? ": older copies the game still loads" : ", and the mod is off"}. Take ${one.files.length === 1 ? "it" : "them"} out of the game?`
-    : `Take these out of the game? EDGEdeck did not put them there (copied by hand or by another tool), and the game loads them.`;
-  const lines = [...mods.map((s) => `${s.name} (${s.on ? "older files" : "off"}, ${plural(s.files.length, "file")})`), ...unknown.map((u) => `${u.path} (${plural(u.files.length, "file")})`)];
-  const a = await vscode.window.showWarningMessage(question, { modal: true, detail: `${one ? "" : `${listSome(lines)}\n\n`}They move to ${dest}, keeping their folders; nothing is deleted.` }, "Take them out");
-  if (a !== "Take them out") return false;
+  let files: string[];
+  if (what.mod) {
+    const one = mods[0];
+    const it = one.files.length === 1 ? "it" : "them";
+    const a = await vscode.window.showWarningMessage(
+      `${plural(one.files.length, "file")} of ${one.name} ${one.files.length === 1 ? "is" : "are"} in the game folder, but EDGEdeck did not put ${it} there (copied by hand or by another tool)${one.on ? "" : ", and the mod is off"}. Take ${it} out of the game?`,
+      { modal: true, detail: `${listSome(one.files, 5)}\n\nMoved to ${dest}, keeping their folders; nothing is deleted.` },
+      one.files.length === 1 ? "Take it out" : "Take them out",
+    );
+    if (!a) return false;
+    files = one.files;
+  } else {
+    const items = [
+      ...mods.map((s) => ({ label: s.name, description: `${s.on ? "on" : "off"}, ${plural(s.files.length, "file")} not from EDGEdeck`, picked: !s.on, files: s.files })),
+      ...unknown.map((u) => ({ label: u.path, description: `${plural(u.files.length, "file")}, no mod in the library has it`, picked: false, files: u.files })),
+    ];
+    const picked = await vscode.window.showQuickPick(items, {
+      canPickMany: true,
+      matchOnDescription: true,
+      ignoreFocusOut: true,
+      title: "Take out of the game",
+      placeHolder: "Tick what to move into the library's taken-out folder. Nothing is deleted",
+    });
+    if (!picked?.length) return false;
+    files = picked.flatMap((p) => p.files);
+  }
   const result = await withBridgeStopped(async () => moveOutOfGame(gamePath, files, dest));
   log.appendLine(`Took out of the game: ${result.moved} files into ${dest}${result.failed.length ? `; in use, left in place: ${result.failed.join(", ")}` : ""}`);
   rescanGameFolder();
@@ -2933,12 +2953,12 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
     ? [result.linked ? `${plural(result.linked, "file")} for ${plural(touched, "mod")}` : "", result.removed ? `${plural(result.removed, "file")} removed${gone ? ` for ${plural(gone, "mod")}` : ""}` : ""].filter(Boolean).join(", ")
     : "nothing changed";
   const strayMsg = strayNote();
-  const buttons = [...(report ? ["View"] : []), ...(n ? ["Show conflicts"] : []), ...(strayMsg ? ["Take them out"] : [])];
+  const buttons = [...(report ? ["View"] : []), ...(n ? ["Show conflicts"] : []), ...(strayMsg ? ["Take out..."] : [])];
   const waitingNote = result.waiting ? ` Changes for other mods (${plural(result.waiting, "file")}) wait for the next Deploy.` : "";
   void vscode.window.showInformationMessage(`Deployed${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${conflictNote}${redmodNote}${waitingNote}${strayMsg}`, ...buttons).then((a) => {
     if (a === "View" && report) void vscode.commands.executeCommand("markdown.showPreview", vscode.Uri.file(report)).then(undefined, () => vscode.window.showTextDocument(vscode.Uri.file(report!)));
     else if (a === "Show conflicts") void showConflicts();
-    else if (a === "Take them out")
+    else if (a === "Take out...")
       void run(async () => {
         await takeOutCommand({ all: true });
       });

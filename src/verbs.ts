@@ -128,7 +128,7 @@ export const verbs = {
     const stray = p ? strays(lib, manifest, new FolderListings(game)) : [];
     const unknown = p ? unknownInGame(lib, game, manifest) : [];
     const notFromEdgedeck = { mods: stray.map((x) => ({ family: x.key, name: x.name, on: x.on, files: x.files.length })), other: unknown.map((u) => ({ path: u.path, files: u.files.length })) };
-    const strayLine = stray.length || unknown.length ? `\nin the game, not from EDGEdeck: ${[...stray.map((x) => `${x.name} (${x.files.length} files${x.on ? ", older copies" : ", off"})`), ...unknown.map((u) => `${u.path} (${u.files.length} files)`)].join(", ")}` : "";
+    const strayLine = stray.length || unknown.length ? `\nin the game, not from EDGEdeck: ${[...stray.map((x) => `${x.name} (${x.files.length} files${x.on ? ", on" : ", off"})`), ...unknown.map((u) => `${u.path} (${u.files.length} files)`)].join(", ")}` : "";
     const text =
       (sorted.map((r) => `${r.enabled ? "[x]" : "[ ]"} ${r.id.padEnd(28)} ${(r.version || "").padEnd(8)} ${formatBytes(r.bytes).padStart(8)}  ${r.kinds.join(",").padEnd(22)} ${r.status}`).join("\n") || "no mods") +
       `\n${formatBytes(sizes.mods)} in mods, ${formatBytes(sizes.downloads)} in kept downloads${sizes.backups ? `, ${formatBytes(sizes.backups)} in deploy backups` : ""}${fwLine}${strayLine}`;

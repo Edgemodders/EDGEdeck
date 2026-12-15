@@ -15,7 +15,7 @@ How to keep it:
 
 **New**
 
-- EDGEdeck tells you about files in the game folder it did not put there (copied by hand or by another tool), which the game loads whatever the list says: a mod that is off but still in the game, or older copies left in a mod's folder, says "N files in game not from EDGEdeck" in yellow in the Mods view, on the page and in its details, with **Take out of the game**; folders and archives in the mod folders that no mod in the library has are listed on the page with **Take them out**; the Deploy message names them, and **Run game** asks before starting while any are there (Start anyway remembers that set). Taking out moves the files into the library's `taken-out` folder, nothing is deleted. Also **EDGEdeck: Take Out Files Not from EDGEdeck** in the Command Palette, and `notFromEdgedeck` in `edgedeck list` and `edgedeck_list` for assistants
+- EDGEdeck tells you about files in the game folder it did not put there (copied by hand or by another tool), which the game loads whatever the list says: a mod that is off but still in the game, or older files left in a mod's folder, says "N files in game not from EDGEdeck" in yellow in the Mods view, on the page and in its details, with a button to take them out of the game; folders, archives and REDnode apps that no mod in the library has are listed on the page with **Take out...**, where you tick which ones go; the Deploy message names them, and **Run game** asks before starting while any are there (Start anyway remembers that set). Taking out moves the files into the library's `taken-out` folder, nothing is deleted. Also **EDGEdeck: Take Out Files Not from EDGEdeck** in the Command Palette, and `notFromEdgedeck` in `edgedeck list` and `edgedeck_list` for assistants
 
 **Changed**
 

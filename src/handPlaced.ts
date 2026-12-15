@@ -21,8 +21,20 @@ export function inModFolder(rel: string): boolean {
   return ModRoots.some((r) => k.startsWith(r)) || ModFiles.includes(k);
 }
 
-/** The folders whose entries each count as one thing in the game: a plugin, a script folder, an archive. */
-const Containers = ["archive/pc/mod", "red4ext/plugins", "r6/scripts", "r6/tweaks", "bin/x64/plugins/cyber_engine_tweaks/mods", "mods"];
+/**
+ * The folders whose entries each count as one thing in the game: a plugin, a script folder, an archive,
+ * a REDnode app. REDnode's apps are mods of their own (REDnode can install one itself, REDagent), so
+ * they are never taken for REDnode's files.
+ */
+const Containers = ["archive/pc/mod", "red4ext/plugins", "red4ext/plugins/REDnode/apps", "red4ext/plugins/REDnode/mobile-apps", "r6/scripts", "r6/tweaks", "bin/x64/plugins/cyber_engine_tweaks/mods", "mods"];
+
+/** The innermost container a game path is in. */
+function containerOf(rel: string): string | undefined {
+  const k = rel.toLowerCase();
+  let best: string | undefined;
+  for (const c of Containers) if (k.startsWith(c.toLowerCase() + "/") && (!best || c.length > best.length)) best = c;
+  return best;
+}
 /** EDGEdeck's own files there, and ones the game or a framework writes. */
 const NotMods = new Set(["archive/pc/mod/modlist.txt"]);
 
@@ -86,22 +98,19 @@ const Loadable = /\.(dll|asi|exe|node|reds|lua|js|mjs|cjs|archive|xl|yaml|yml|tw
  * file straight in a container has none.
  */
 export function ownFolder(rel: string): string | undefined {
+  const c = containerOf(rel);
+  if (!c) return undefined;
   const parts = rel.split("/");
-  const k = rel.toLowerCase();
-  let best: string | undefined;
-  for (const c of Containers) {
-    if (!k.startsWith(c + "/")) continue;
-    const depth = c.split("/").length;
-    if (parts.length > depth + 1 && (!best || depth >= best.split("/").length - 1)) best = parts.slice(0, depth + 1).join("/");
-  }
-  return best;
+  const depth = c.split("/").length;
+  return parts.length > depth + 1 ? parts.slice(0, depth + 1).join("/") : undefined;
 }
 
 /**
  * Files in the game that EDGEdeck did not put there, by the mod they belong to:
  * - a mod with every version off: its own files, and anything else in its own folders;
- * - a mod that is on: files a loader would load in its own folders that EDGEdeck did not deploy
- *   (an older copy's leftovers), never its settings or logs.
+ * - a mod that is on: files a loader would load in its own folders that EDGEdeck did not deploy,
+ *   never its settings or logs; a folder of its own with nothing deployed in it counts whole, so
+ *   taking it out never leaves half of it.
  * Only paths in the folders only mods use count, so a mod that replaces a game file is not called in
  * the game while off. A file of another mod in the library is that mod's, not a stray.
  */
@@ -169,14 +178,16 @@ export function strays(lib: Library, manifest: Manifest | undefined, listings: F
   // its own is there), so the settings an undeployed mod left behind are not called a mod.
   for (const { fam, folder } of folderOwner.values()) {
     if (!fam.on && !stillIn.has(fam)) continue;
-    for (const rel of listings.under(folder)) {
+    const there = listings.under(folder);
+    const whole = !there.some((rel) => ours.has(rel.toLowerCase())) && there.some((rel) => Loadable.test(rel));
+    for (const rel of there) {
       const k = rel.toLowerCase();
       if (ours.has(k) || RuntimeData.test(rel)) continue;
       // Inside a deeper folder of its own (CET's mods under CET's folder): that one's, not this one's.
       if (ownFolder(rel)?.toLowerCase() !== folder.toLowerCase()) continue;
       const o = owner.get(k);
       if (o && !o.has(fam)) continue;
-      if (fam.on && !Loadable.test(rel)) continue;
+      if (fam.on && !whole && !Loadable.test(rel)) continue;
       add(fam, rel);
     }
   }
@@ -193,19 +204,14 @@ export interface Unknown {
 /**
  * Plugins, script folders and archives in the mod folders that no mod in the library has and that
  * EDGEdeck did not put there. An entry with any file EDGEdeck deployed, or any file of a library mod,
- * is left out: it belongs to a mod EDGEdeck knows (offInGame covers one that is off).
+ * is left out: it belongs to a mod EDGEdeck knows (`strays` covers those). A file counts in its
+ * innermost container only: a REDnode app is not among REDnode's files.
  */
 export function unknownInGame(lib: Library, gamePath: string, manifest: Manifest | undefined): Unknown[] {
   const known = new Set<string>();
   const mark = (rel: string) => {
-    const k = rel.toLowerCase();
-    for (const c of Containers) {
-      if (k.startsWith(c + "/")) {
-        const rest = k.slice(c.length + 1);
-        const first = rest.split("/")[0];
-        if (first) known.add(`${c}/${first}`);
-      }
-    }
+    const c = containerOf(rel);
+    if (c) known.add(`${c}/${rel.slice(c.length + 1).split("/")[0]}`.toLowerCase());
   };
   for (const e of manifest?.files ?? []) mark(e.path);
   for (const m of lib.mods) for (const rel of m.files) mark(rel);
@@ -224,9 +230,7 @@ export function unknownInGame(lib: Library, gamePath: string, manifest: Manifest
       const rel = `${c}/${d.name}`;
       const k = rel.toLowerCase();
       if (known.has(k) || NotMods.has(k)) continue;
-      // A plugin folder inside another container's path (CET's mods under bin/x64/plugins) is its own.
-      if (Containers.some((o) => o.toLowerCase() === k)) continue;
-      const files = d.isDirectory() ? walk(path.join(abs, d.name), rel) : d.isFile() ? [rel] : [];
+      const files = (d.isDirectory() ? walk(path.join(abs, d.name), rel) : d.isFile() ? [rel] : []).filter((f) => containerOf(f) === c);
       if (files.length) out.push({ path: rel, files });
     }
   }
