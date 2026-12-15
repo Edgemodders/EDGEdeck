@@ -1666,6 +1666,23 @@ console.log("undo: ok");
   const limited = await core.frameworkStates(fl, fakeGitHub, "https://api.example");
   const rs = limited.find((s) => s.source.name === "redscript");
   assert.ok(!rs.release && /limit/.test(rs.error) && rs.wanted);
+  // A build of the player's own on (no version, not from Nexus) beside the Nexus download kept off:
+  // the release is offered, goes into the Nexus family, and takes the build's place.
+  const nx = core.addMod(fl, placed("red4ext/plugins/TweakXL/TweakXL.dll"), { name: "TweakXL", version: "1.11.4", source: { type: "nexus", modId: 4197 }, enabled: false });
+  const own = core.addMod(fl, placed("red4ext/plugins/TweakXL/TweakXL.dll"), { name: "TweakXL 2.51 fork build 71187ec", source: { type: "folder" } });
+  const tw = (await core.frameworkStates(fl, fakeGitHub, "https://api.example")).find((s) => s.source.name === "TweakXL");
+  assert.equal(tw.build?.active.id, own.id, "the build is the family on");
+  assert.equal(tw.into?.active.id, nx.id, "the release goes into the Nexus family");
+  assert.equal(tw.wanted, true, "a build is offered the release");
+  assert.equal(by["ArchiveXL"].build, undefined, "a hand-added framework with a version is no build");
+  const rel = core.addMod(fl, placed("red4ext/plugins/TweakXL/TweakXL.dll"), { name: tw.into.name, version: "1.11.5", source: { type: "github", path: "https://github.com/psiberx/cp2077-tweak-xl/releases/tag/v1.11.5", modId: 4197 } });
+  core.settleNewVersion(fl, rel);
+  core.takeOverFromBuild(fl, rel, tw.build);
+  const st = (m) => fl.mods.find((x) => x.id === m.id).enabled;
+  assert.deepEqual([st(rel), st(nx), st(own)], [true, false, false], "the release on, the old download and the build off");
+  assert.ok(fl.info.order.indexOf(rel.id) < fl.info.order.indexOf(own.id), "the release where the build was");
+  const again = (await core.frameworkStates(fl, fakeGitHub, "https://api.example")).find((s) => s.source.name === "TweakXL");
+  assert.ok(!again.build && !again.wanted, "after the switch: current, no build");
   console.log("get the frameworks: ok");
 }
 

@@ -16,6 +16,7 @@ How to keep it:
 **Changed**
 
 - EDGEdeck's MCP server and command line (`@edgemodders/edgedeck-mcp` on npm), started without `--library`, use the library set in the extension's **Library path** setting in VS Code, so an assistant sees a library you moved; the same for the game folder without `--game` (https://github.com/Edgemodders/EDGEdeck/issues/20)
+- **Get the frameworks** offers the official release in place of a framework build of your own (on, with no version, not from Nexus): ticked, it goes in under the framework's real name with its version, on where your build was, and your build is kept, off, so update checks can follow the framework again
 - Deploy shows its progress notification as soon as you click, saying what it is doing (looking for changed files, stopping REDbridge, the file count, preparing REDmod mods), and the file count moves while it works; before, nothing showed for some seconds on a large library
 
 **Fixed**

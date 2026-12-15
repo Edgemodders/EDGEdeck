@@ -3,8 +3,8 @@
 // and GitHub needs no account, so this works for every player. Each mod keeps its Nexus id, so it joins
 // the same family as a Nexus download of that framework and the Nexus update check still sees it.
 
-import { families, type Family } from "./families";
-import type { Library } from "./library";
+import { families, familyOf, type Family } from "./families";
+import { placeAbove, saveMod, type Library, type ModInfo } from "./library";
 import { versionNewer } from "./nexus";
 
 export interface FrameworkSource {
@@ -40,6 +40,12 @@ export interface FrameworkState {
   source: FrameworkSource;
   /** The family in the library, when it has this framework. */
   family?: Family;
+  /**
+   * The family is a build of the player's own (on, from outside Nexus, no version): the release goes
+   * into `into` instead, the framework's Nexus family when the library has one, and takes its place.
+   */
+  build?: Family;
+  into?: Family;
   /** The newest release on GitHub, when the lookup worked. */
   release?: FrameworkRelease;
   /** Why the lookup did not work. */
@@ -56,6 +62,40 @@ export function frameworkFamily(lib: Library, f: FrameworkSource, all: Family[] 
   const sig = f.signature.toLowerCase();
   const matches = all.filter((fam) => fam.nexusId === f.nexusId || fam.mods.some((m) => m.files.some((x) => x.toLowerCase() === sig)));
   return matches.find((fam) => fam.on) ?? matches[0];
+}
+
+/** A build of the player's own: on, not a Nexus download, and no version to compare with a release. */
+export function isOwnBuild(f: FrameworkSource, fam: Family): boolean {
+  return fam.on && !fam.active.version && fam.active.source.modId !== f.nexusId;
+}
+
+/** Where a release goes in place of a build: the framework's family from Nexus or GitHub, if any. */
+export function releaseFamily(f: FrameworkSource, build: Family, all: Family[]): Family | undefined {
+  return all.find((fam) => fam !== build && fam.nexusId === f.nexusId);
+}
+
+/**
+ * A release added in place of a build of the player's own: it takes the build's place in the order
+ * and goes on, and the build goes off (kept, to go back to). Returns the mods whose state changed.
+ */
+export function takeOverFromBuild(lib: Library, added: ModInfo, build: Family): ModInfo[] {
+  const changed: ModInfo[] = [];
+  placeAbove(lib, added, build.active);
+  for (const m of build.mods) {
+    if (m.enabled) {
+      m.enabled = false;
+      changed.push(m);
+    }
+  }
+  for (const m of familyOf(lib, added).mods) {
+    const want = m.id === added.id;
+    if (m.enabled !== want) {
+      m.enabled = want;
+      changed.push(m);
+    }
+  }
+  for (const m of changed) saveMod(lib, m);
+  return changed;
 }
 
 /** The frameworks the library has none of. */
@@ -79,16 +119,20 @@ export async function latestFrameworkRelease(f: FrameworkSource, fetchImpl: Fetc
 
 /** Every framework with what the library has and what GitHub has. Lookups run side by side. */
 export async function frameworkStates(lib: Library, fetchImpl?: Fetch, api?: string): Promise<FrameworkState[]> {
+  const all = families(lib);
   return Promise.all(
     FrameworkSources.map(async (source) => {
-      const family = frameworkFamily(lib, source);
+      const family = frameworkFamily(lib, source, all);
+      const build = family && isOwnBuild(source, family) ? family : undefined;
+      const into = build ? releaseFamily(source, build, all) : family;
       try {
         const release = await latestFrameworkRelease(source, fetchImpl, api);
         const newest = family?.mods[0]?.version ?? "";
-        // A version the library does not know (an import without one) is not called outdated.
-        return { source, family, release, wanted: !family || (!!newest && versionNewer(release.version, newest)) };
+        // A build of the player's own is offered the release; another version the library does not
+        // know (an import without one) is not called outdated.
+        return { source, family, build, into, release, wanted: !family || !!build || (!!newest && versionNewer(release.version, newest)) };
       } catch (err) {
-        return { source, family, error: err instanceof Error ? err.message : String(err), wanted: !family };
+        return { source, family, build, into, error: err instanceof Error ? err.message : String(err), wanted: !family };
       }
     }),
   );

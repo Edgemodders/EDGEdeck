@@ -23,7 +23,7 @@ import { lineFile, lineName, lineOfFile, newestInLine, onlyLine, otherLineFiles,
 import { cleanChoices, hasFomod, PageColumnsKey } from "./pageColumns";
 import { childName, gatherGroups, groupOfFamily, groupToggle, pageGroups, setFamiliesOn, type PageGroup } from "./pageGroups";
 import { checkFrameworks, frameworkDetail, frameworkSummary, type FrameworkCheck } from "./frameworks";
-import { FrameworkSources, frameworkFamily, frameworkStates, latestFrameworkRelease, missingFrameworks, type FrameworkRelease, type FrameworkSource, type FrameworkState } from "./frameworkGet";
+import { FrameworkSources, frameworkFamily, frameworkStates, latestFrameworkRelease, missingFrameworks, takeOverFromBuild, type FrameworkRelease, type FrameworkSource, type FrameworkState } from "./frameworkGet";
 import { loadRequirements, needsCount, needsOf, refreshRequirements, saveRequirements, walkRequirements, walkSummary, type RequirementsCache, type Walk, type WalkItem } from "./requirements";
 import { ModsPage, type PageMessage, type PageRow } from "./modsPage";
 import { addSection, deleteSection, moveGroupInSection, moveInSection, moveSection, placeGroupNextTo, placeNextTo, putInSection, renameSection, sectionNameOf, sectionNameProblem, sectionsOf, setSectionOn } from "./sections";
@@ -2434,6 +2434,7 @@ async function getFrameworksCommandWork(): Promise<void> {
     () => frameworkStates(library!),
   );
   const describe = (s: FrameworkState): string => {
+    if (s.build) return `your own build is on${s.release ? `, ${s.release.version} is out` : ""}`;
     const have = s.family ? `${s.family.mods[0]?.version || "a version"} in the library` : "not in the library";
     if (!s.release) return have;
     return s.family ? (s.wanted ? `${have}, ${s.release.version} is out` : `${have}, current`) : `${s.release.version}, ${have}`;
@@ -2449,7 +2450,7 @@ async function getFrameworksCommandWork(): Promise<void> {
   const picked = await vscode.window.showQuickPick(items, {
     canPickMany: true,
     title: "Get the frameworks",
-    placeHolder: anyWanted ? "From each author's GitHub release, the same files as on Nexus. Ticked: missing, or newer than the library's." : "All six are in the library and current. Tick one to get it again.",
+    placeHolder: anyWanted ? "From each author's GitHub release, the same files as on Nexus. Ticked: missing, newer than the library's, or in place of your own build (kept, off)." : "All six are in the library and current. Tick one to get it again.",
   });
   if (!picked?.length) return;
   const added: string[] = [];
@@ -2465,8 +2466,12 @@ async function getFrameworksCommandWork(): Promise<void> {
         }
         progress.report({ message: `${s.source.name} ${s.release.version} (${i + 1} of ${picked.length})`, increment: 100 / picked.length });
         try {
-          const mod = await addFrameworkRelease(s.source, s.release, s.family, temp);
-          if (mod) added.push(`${mod.name} ${mod.version}`);
+          const mod = await addFrameworkRelease(s.source, s.release, s.into, temp);
+          if (mod && s.build) {
+            takeOverFromBuild(library!, mod, s.build);
+            log.appendLine(`Get the frameworks: ${mod.name} ${mod.version} on in place of ${s.build.name}, now off`);
+          }
+          if (mod) added.push(`${mod.name} ${mod.version}${s.build ? ` (in place of ${s.build.name})` : ""}`);
         } catch (err) {
           log.appendLine(`Get the frameworks: ${s.source.name}: ${err instanceof Error ? err.message : String(err)}`);
           failed.push({ ...s, error: err instanceof Error ? err.message : String(err) });
