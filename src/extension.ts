@@ -10,7 +10,7 @@ import * as vscode from "vscode";
 import { BridgeClient, compareVersions, findBridge, MinBridgeVersion } from "./bridgeClient";
 import { classify, rednodeManifest } from "./classifier";
 import { enabledArchives, findArchiveConflicts, type ArchiveConflictSummary, type ArchiveListing } from "./conflicts";
-import { deploy, deployMethod, detectChanges, modDeployPaths, modStatus, modsRemoved, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, undo, vortexManages, type Change, type Decision, type DeployResult, type PendingChange, type Plan } from "./deploy";
+import { deployAsync, deployMethod, detectChanges, modDeployPaths, modStatus, modsRemoved, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, undo, vortexManages, type Change, type Decision, type DeployResult, type PendingChange, type Plan } from "./deploy";
 import { ChangesPanel, type ChangesMessage } from "./changesPanel";
 import { dotnet10Root, installBridge, installDotnetRuntime, installedBridge, latestBridgeRelease, removeOlderBridges } from "./bridgeInstall";
 import { ConflictsPanel, type ConflictsMessage } from "./conflictsPanel";
@@ -2646,6 +2646,17 @@ const deployNow = single("gameFolder", "A deploy is already under way.", deployN
  */
 async function deployNowWork(only?: ModInfo): Promise<DeployResult | undefined> {
   if (!library) return;
+  // The toast shows at the click: the checks before the deploy can take seconds on a large library.
+  return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: only ? `Deploying ${only.name}` : "Deploying", cancellable: false }, async (progress) => {
+    progress.report({ message: "getting ready" });
+    await new Promise((res) => setTimeout(res, 20));
+    return deployFlow(progress, only);
+  });
+}
+
+/** deployNowWork's steps, under its progress toast. */
+async function deployFlow(progress: vscode.Progress<{ message?: string; increment?: number }>, only?: ModInfo): Promise<DeployResult | undefined> {
+  if (!library) return;
   const { gamePath } = settings();
   if (!(await gameClosed("deploying"))) return;
   if (vortexManages(gamePath)) {
@@ -2675,6 +2686,8 @@ async function deployNowWork(only?: ModInfo): Promise<DeployResult | undefined> 
     refresh();
   }
   const decisions = new Map<string, Decision>();
+  progress.report({ message: "looking for files changed in the game folder" });
+  await new Promise((res) => setTimeout(res, 0));
   const scope = only && modDeployPaths(gamePath, plan(library, gamePath), only.id);
   // One question per changed file, and with more than one left, buttons that answer the rest too.
   const changed = detectChanges(gamePath).filter((c) => c.kind === "changed" && (!scope || scope.has(c.entry.path.toLowerCase())));
@@ -2700,33 +2713,36 @@ async function deployNowWork(only?: ModInfo): Promise<DeployResult | undefined> 
       break;
     }
   }
-  const result = await withBridgeStopped(() => vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Deploying", cancellable: false }, async (progress) => {
+  if (bridge?.running) progress.report({ message: "stopping REDbridge" });
+  const result = await withBridgeStopped(async () => {
     let last = 0;
+    progress.report({ message: "comparing the library with the game folder" });
     try {
-      return deploy(
-      library!,
-      gamePath,
-      decisions,
-      (done, total) => {
-        const pct = Math.floor((done / total) * 100);
-        progress.report({ increment: pct - last, message: `${done} of ${total}` });
-        last = pct;
-      },
-      state.version,
-      only?.id,
-    );
+      return await deployAsync(
+        library!,
+        gamePath,
+        decisions,
+        (done, total) => {
+          const pct = Math.floor((done / total) * 100);
+          progress.report({ increment: pct - last, message: `${done} of ${total}` });
+          last = pct;
+        },
+        state.version,
+        only?.id,
+      );
     } catch (err) {
       refresh();
       throw lockedFileError(err);
     }
-  }));
+  });
   log.appendLine(`Deployed${only ? ` ${only.name} only` : ""} (${result.method}): ${result.linked} added, ${result.removed} removed, ${result.kept} unchanged, ${result.backedUp} backed up${result.skipped.length ? `, skipped ${result.skipped.join(", ")}` : ""}${result.waiting ? `, ${result.waiting} waiting for other mods` : ""}`);
   let redmodNote = "";
   // REDmod compiles every package in the game at once. One mod's deploy runs it when it changed a
   // REDmod file, over the packages then in the game rather than every one that is on.
   const redmodPackages = only ? (result.changes.some((c) => c.path.toLowerCase().startsWith("mods/")) ? deployedRedmodPackages(library, gamePath) : []) : enabledRedmodPackages(library);
   if (redmodPackages.length) {
-    const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Preparing REDmod mods" }, () => deployRedmod(library!, gamePath, (l) => log.appendLine(l), redmodPackages));
+    progress.report({ message: "preparing REDmod mods" });
+    const r = await deployRedmod(library!, gamePath, (l) => log.appendLine(l), redmodPackages);
     redmodNote = r.ran ? ` ${r.packages.length} REDmod mod${r.packages.length === 1 ? "" : "s"} prepared${only && r.packages.length > 1 ? " (REDmod prepares every REDmod in the game at once)" : ""}; Run game starts the game with -modded.` : ` REDmod mods not prepared: ${r.output}.`;
   }
   let report: string | undefined;

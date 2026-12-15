@@ -204,7 +204,11 @@ assert.equal(r.modsInGame, 3);
   const was = listed();
   const solo = core.addMod(lib, c.placements, { name: "SoloMod", source: { type: "file", path: file } });
   assert.ok(core.plan(lib, game).add.some((d) => d.rel === core.ModListPath), "modlist.txt is due when an archive arrives");
-  core.deploy(lib, game);
+  // The extension's deploy: the same steps, giving the event loop a turn now and then.
+  const seen = [];
+  const ra = await core.deployAsync(lib, game, new Map(), (done, total) => seen.push(`${done}/${total}`));
+  assert.equal(ra.linked, 2, "SoloMod.archive and modlist.txt");
+  assert.deepEqual(seen, ["1/2", "2/2"]);
   assert.deepEqual(listed(), [...was, "SoloMod.archive"], "the new archive is in modlist.txt");
   core.removeMod(lib, solo);
   core.deploy(lib, game);
@@ -212,6 +216,29 @@ assert.equal(r.modsInGame, 3);
   assert.equal(core.plan(lib, game).add.length, 0, "nothing left to do");
   assert.ok(before);
   console.log("single file and modlist: ok");
+}
+
+// A deploy that fails partway records what it already put in, so Undo and the next deploy know it.
+{
+  const half = path.join(tmp, "half-src");
+  fs.mkdirSync(half, { recursive: true });
+  fs.writeFileSync(path.join(half, "A.reds"), "// a");
+  fs.writeFileSync(path.join(half, "B.reds"), "// b");
+  const hm = core.addMod(lib, [{ from: path.join(half, "A.reds"), to: "r6/scripts/Half/A.reds", kind: "reds" }, { from: path.join(half, "B.reds"), to: "r6/scripts/Half/B.reds", kind: "reds" }], { name: "Half", source: { type: "file", path: half } });
+  const due = core.plan(lib, game).add.filter((d) => d.mod?.id === hm.id);
+  assert.equal(due.length, 2);
+  const lastSrc = due[1].src;
+  const keep = fs.readFileSync(lastSrc);
+  fs.rmSync(lastSrc);
+  await assert.rejects(core.deployAsync(lib, game), (e) => e.code === "ENOENT");
+  const recorded = core.readManifest(game).files.filter((e) => e.mod === hm.id).map((e) => e.path);
+  assert.deepEqual(recorded, [due[0].rel], "the file that went in is in the manifest");
+  fs.writeFileSync(lastSrc, keep);
+  assert.equal(core.deploy(lib, game).backedUp, 0, "no backup of our own file");
+  core.removeMod(lib, hm);
+  core.deploy(lib, game);
+  assert.ok(!fs.existsSync(path.join(game, "r6", "scripts", "Half")), "both out again");
+  console.log("deploy failing partway: ok");
 }
 const modlist = fs.readFileSync(path.join(game, "archive", "pc", "mod", "modlist.txt"), "utf8");
 assert.equal(modlist, "Rooted.archive\r\nCoolMod.archive\r\n");

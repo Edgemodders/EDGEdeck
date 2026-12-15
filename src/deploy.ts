@@ -454,6 +454,32 @@ function modlistFor(lib: Library, files: ManifestEntry[]): string {
  * counted in `waiting`, and the manifest stays a true record of the game folder.
  */
 export function deploy(lib: Library, gamePath: string, decisions: Map<string, Decision> = new Map(), progress?: (done: number, total: number) => void, gameVersion?: string, only?: string): DeployResult {
+  const steps = deploySteps(lib, gamePath, decisions, progress, gameVersion, only);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * `deploy`, giving the event loop a turn every 50 ms, so the editor can draw the progress while it runs
+ * (the extension: a deploy of thousands of files is otherwise one block of seconds with nothing shown).
+ */
+export async function deployAsync(lib: Library, gamePath: string, decisions: Map<string, Decision> = new Map(), progress?: (done: number, total: number) => void, gameVersion?: string, only?: string): Promise<DeployResult> {
+  const steps = deploySteps(lib, gamePath, decisions, progress, gameVersion, only);
+  let turn = Date.now();
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    if (Date.now() - turn >= 50) {
+      await new Promise((res) => setImmediate(res));
+      turn = Date.now();
+    }
+  }
+}
+
+/** The deploy, one file per step. */
+function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Decision>, progress: ((done: number, total: number) => void) | undefined, gameVersion: string | undefined, only: string | undefined): Generator<void, DeployResult> {
   if (vortexManages(gamePath)) throw new Error("Vortex manages this game folder. Purge in Vortex first (Mods > Purge), then deploy with EDGEdeck.");
   if (!isGameFolder(gamePath)) throw new Error(`${gamePath} does not look like the Cyberpunk 2077 folder (no bin\\x64\\Cyberpunk2077.exe).`);
   const p = plan(lib, gamePath);
@@ -483,6 +509,7 @@ export function deploy(lib: Library, gamePath: string, decisions: Map<string, De
   const total = stale.length + add.length;
   let done = 0;
   const save = () => {
+    manifest.files = [...entries.values()];
     manifest.time = new Date().toISOString();
     if (gameVersion) manifest.gameVersion = gameVersion;
     writeManifest(gamePath, manifest);
@@ -495,7 +522,6 @@ export function deploy(lib: Library, gamePath: string, decisions: Map<string, De
       result.removed++;
       result.changes.push({ path: entry.path, mod: entry.mod, kind: "removed", ...(entry.backup ? { backup: true } : {}) });
     }
-    manifest.files = [...entries.values()];
   };
 
   const putIn = (d: Desired) => {
@@ -533,26 +559,33 @@ export function deploy(lib: Library, gamePath: string, decisions: Map<string, De
     if (manifest.method === "link") entry.ino = id.ino;
     if (backup) entry.backup = true;
     entries.set(key(d.rel), entry);
-    manifest.files = [...entries.values()];
     result.linked++;
     result.changes.push({ path: d.rel, mod: entry.mod, kind: existing ? "replaced" : "added", ...(backup && !existing ? { backup: true } : {}) });
   };
 
-  for (const entry of stale) {
-    takeOut(entry);
-    progress?.(++done, total);
-  }
-  if (stale.length) cleanDirs(gamePath, manifest);
+  try {
+    for (const entry of stale) {
+      takeOut(entry);
+      progress?.(++done, total);
+      yield;
+    }
+    if (stale.length) cleanDirs(gamePath, manifest);
 
-  for (const d of add) {
-    putIn(d);
-    progress?.(++done, total);
-    if (done % 200 === 0) save();
+    for (const d of add) {
+      putIn(d);
+      progress?.(++done, total);
+      if (done % 200 === 0) save();
+      yield;
+    }
+  } catch (err) {
+    // A file Windows would not let go of: what went in or out so far is recorded, so it can be undone.
+    save();
+    throw err;
   }
 
   // One mod's deploy: modlist.txt lists the archives now in the game, not the ones still waiting.
   if (scope) {
-    const content = modlistFor(lib, manifest.files);
+    const content = modlistFor(lib, [...entries.values()]);
     const e = entries.get(key(ModListPath));
     if (!content && e) {
       takeOut(e);
@@ -563,8 +596,8 @@ export function deploy(lib: Library, gamePath: string, decisions: Map<string, De
   }
   result.kept = (scope ? p.desired.filter((d) => scope.has(key(d.rel))).length : p.desired.length) - result.linked - result.skipped.length;
   if (scope) result.kept = Math.max(0, result.kept);
-  result.modsInGame = new Set(manifest.files.map((e) => e.mod).filter((m) => m !== Generated)).size;
   save();
+  result.modsInGame = new Set(manifest.files.map((e) => e.mod).filter((m) => m !== Generated)).size;
   return result;
 }
 
