@@ -30,7 +30,7 @@ export interface SetupStep {
 export function statusColor(status: string, enabled: boolean): string {
   // A missing requirement first: the mod likely won't work in the game, whatever else waits.
   if (/needs \d+ mods?/.test(status)) return "errorForeground";
-  if (status.includes("conflict") || status.includes("changed in game folder")) return "editorWarning.foreground";
+  if (status.includes("conflict") || status.includes("changed in game folder") || status.includes("not from EDGEdeck")) return "editorWarning.foreground";
   if (/not deployed yet|deploy again|still deployed/.test(status)) return "edgedeck.pending";
   if (!enabled) return "disabledForeground";
   return /update .+ available/.test(status) ? "edgedeck.update" : "edgedeck.accent";

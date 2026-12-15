@@ -30,7 +30,8 @@ Turning a mod on or off, adding, removing, moving and loading a loadout change o
 edgedeck_deploy and edgedeck_undo write to the game folder; ask the player before running them unless they asked for exactly that.
 Frameworks (RED4ext, CET, redscript, ArchiveXL, TweakXL, Codeware, ...) are mods with the "framework" kind and most other mods need them. After a game patch, edgedeck_list's frameworks line says "game updated to ..." and which have updates.
 Conflicts inside .archive files are seen only by the EDGEdeck extension with REDbridge; edgedeck_conflicts covers file paths.
-edgedeck_requirements says what a Nexus mod needs and what the library lacks; a mod that is in the library but off can be turned on with edgedeck_turn.`;
+edgedeck_requirements says what a Nexus mod needs and what the library lacks; a mod that is in the library but off can be turned on with edgedeck_turn.
+edgedeck_list's notFromEdgedeck lists files in the game EDGEdeck did not put there (copied by hand or by another tool): the game loads them whatever the list says, so mention them when a mod misbehaves. Install builds through edgedeck_add, never by copying into the game folder. The EDGEdeck extension takes such files out on the player's word.`;
 
 function run(fn: () => Verb | Promise<Verb>) {
   return async () => {
@@ -55,7 +56,7 @@ server.registerTool(
   "edgedeck_list",
   {
     title: "List mods",
-    description: "Every mod in the library with its id, version, kinds, size, on/off and status (deployed, not deployed yet, changed in game folder, update available, ...), the library's disk totals, and the frameworks line with the game version.",
+    description: "Every mod in the library with its id, version, kinds, size, on/off and status (deployed, not deployed yet, changed in game folder, update available, ...), the library's disk totals, the frameworks line with the game version, and the files in the game EDGEdeck did not put there (notFromEdgedeck).",
     inputSchema: { largest_first: z.boolean().optional().describe("Sort by size, biggest first") },
     annotations: { readOnlyHint: true },
   },

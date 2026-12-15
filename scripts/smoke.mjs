@@ -240,6 +240,48 @@ assert.equal(r.modsInGame, 3);
   assert.ok(!fs.existsSync(path.join(game, "r6", "scripts", "Half")), "both out again");
   console.log("deploy failing partway: ok");
 }
+
+// Files in the game EDGEdeck did not put there: an off mod's copy, an on mod's older leftovers, and
+// folders of no mod; never logs or settings; taken out into the library, nothing deleted.
+{
+  const src = path.join(tmp, "stray-src");
+  const placed = (to) => {
+    const from = path.join(src, to);
+    write(from, "x");
+    return { from, to, kind: "framework" };
+  };
+  const plug = core.addMod(lib, [placed("red4ext/plugins/Plug/Plug.dll"), placed("red4ext/plugins/Plug/data.txt")], { name: "Plug", source: { type: "folder" }, enabled: false });
+  const live = core.addMod(lib, [placed("red4ext/plugins/Live/Live.dll")], { name: "Live", source: { type: "folder" } });
+  core.deploy(lib, game);
+  const g = (rel) => path.join(game, ...rel.split("/"));
+  // Copied by hand: Plug while off, with an older script and its log; Live's older dll and its settings.
+  for (const rel of ["red4ext/plugins/Plug/Plug.dll", "red4ext/plugins/Plug/old.reds", "red4ext/plugins/Plug/logs/plug.log", "red4ext/plugins/Live/old.dll", "red4ext/plugins/Live/settings.json", "red4ext/plugins/Stranger/S.dll", "red4ext/plugins/Stranger/readme.txt", "archive/pc/mod/Loose.archive", "mods/.stub"]) write(g(rel), "by hand");
+  const s = core.strays(lib, core.readManifest(game), new core.FolderListings(game));
+  const by = Object.fromEntries(s.map((x) => [x.name, x]));
+  assert.deepEqual(by.Plug?.files, ["red4ext/plugins/Plug/Plug.dll", "red4ext/plugins/Plug/old.reds"], "the off mod's copy and what else is in its folder, not its log");
+  assert.equal(by.Plug.on, false);
+  assert.deepEqual(by.Live?.files, ["red4ext/plugins/Live/old.dll"], "an on mod's older loadable file, not its settings");
+  const u = core.unknownInGame(lib, game, core.readManifest(game)).filter((x) => /Stranger|Loose|stub/.test(x.path));
+  assert.deepEqual(u.map((x) => [x.path, x.files.length]), [["archive/pc/mod/Loose.archive", 1], ["red4ext/plugins/Stranger", 2]], "folders of no mod, not dot files");
+  // Taken out: moved with their game paths, emptied folders removed, the deployed ones untouched.
+  const dest = core.takenOutFolder(lib.root, new Date(2026, 11, 15, 9, 5, 0));
+  assert.ok(dest.endsWith(path.join("taken-out", "2026-12-15 09-05-00")));
+  const moved = core.moveOutOfGame(game, [...by.Plug.files, ...by.Live.files, ...u.flatMap((x) => x.files)], dest);
+  assert.deepEqual([moved.moved, moved.failed], [6, []]);
+  assert.ok(fs.existsSync(path.join(dest, "red4ext", "plugins", "Stranger", "S.dll")), "kept in the library");
+  assert.ok(!fs.existsSync(g("red4ext/plugins/Stranger")), "its emptied folder gone");
+  assert.ok(fs.existsSync(g("red4ext/plugins/Plug/logs/plug.log")), "the log stays");
+  assert.ok(fs.existsSync(g("red4ext/plugins/Live/Live.dll")) && fs.existsSync(g("red4ext/plugins/Live/settings.json")), "the deployed file and the settings stay");
+  assert.deepEqual(core.strays(lib, core.readManifest(game), new core.FolderListings(game)).map((x) => x.name), [], "nothing left");
+  fs.rmSync(g("red4ext/plugins/Plug"), { recursive: true });
+  fs.rmSync(g("red4ext/plugins/Live/settings.json"));
+  fs.rmSync(g("mods"), { recursive: true });
+  core.removeMod(lib, plug);
+  core.removeMod(lib, live);
+  core.deploy(lib, game);
+  assert.ok(!fs.existsSync(g("red4ext/plugins/Live")), "Live out again");
+  console.log("files not from EDGEdeck: ok");
+}
 const modlist = fs.readFileSync(path.join(game, "archive", "pc", "mod", "modlist.txt"), "utf8");
 assert.equal(modlist, "Rooted.archive\r\nCoolMod.archive\r\n");
 assert.equal(fs.readFileSync(path.join(game, "archive", "pc", "mod", "CoolMod.archive"), "utf8").endsWith("CoolMod.archive"), true, "Bare's copy, not Conflict's");

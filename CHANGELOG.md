@@ -13,6 +13,10 @@ How to keep it:
 
 ## Unreleased
 
+**New**
+
+- EDGEdeck tells you about files in the game folder it did not put there (copied by hand or by another tool), which the game loads whatever the list says: a mod that is off but still in the game, or older copies left in a mod's folder, says "N files in game not from EDGEdeck" in yellow in the Mods view, on the page and in its details, with **Take out of the game**; folders and archives in the mod folders that no mod in the library has are listed on the page with **Take them out**; the Deploy message names them, and **Run game** asks before starting while any are there (Start anyway remembers that set). Taking out moves the files into the library's `taken-out` folder, nothing is deleted. Also **EDGEdeck: Take Out Files Not from EDGEdeck** in the Command Palette, and `notFromEdgedeck` in `edgedeck list` and `edgedeck_list` for assistants
+
 **Changed**
 
 - EDGEdeck's MCP server and command line (`@edgemodders/edgedeck-mcp` on npm), started without `--library`, use the library set in the extension's **Library path** setting in VS Code, so an assistant sees a library you moved; the same for the game folder without `--game` (https://github.com/Edgemodders/EDGEdeck/issues/20)
@@ -21,6 +25,7 @@ How to keep it:
 
 **Fixed**
 
+- `edgedeck add` on the command line (and `edgedeck_add` for assistants) reads the version from the file or folder name, as the extension does (`REDnode-0.98.1` is version 0.98.1); before, a mod added there had no version unless it was a REDnode package
 - A deploy stopped partway (a file in use) now records the files it already put in, so Undo deploy and the next deploy take them out instead of treating them as files placed by hand
 - A deploy of thousands of files is faster
 

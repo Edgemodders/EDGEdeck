@@ -28,6 +28,8 @@ export interface DetailData {
   size: { total: number; files: Map<string, number> };
   /** What Nexus last said this mod needs (requirements.ts); undefined without a Nexus id, no `checked` before the first check. */
   needs?: { checked?: string; needs: Need[]; unknown?: boolean };
+  /** Files of this mod in the game that EDGEdeck did not put there (handPlaced.ts). */
+  strays?: number;
 }
 
 const NeedWords: Record<Need["state"], [string, string]> = {
@@ -216,6 +218,7 @@ ${optionsLine(mod)}
 <div class="bar">
   <button data-action="toggle">${mod.enabled ? "Turn off" : "Turn on"}</button>
   ${d.oneMod === "undeploy" ? `<button data-action="deployOne" title="${mod.enabled ? "Turn it off and take" : "Take"} only its files out of the game">Undeploy</button>` : `<button data-action="deployOne" title="${mod.enabled ? "Its" : "Turn it on; its"} changes go into the game now, other mods' changes keep waiting">Deploy this mod</button>`}
+  ${d.strays ? `<button data-action="takeOut" title="Kept in the library">Take ${d.strays === 1 ? "it" : `${d.strays.toLocaleString()} files`} out of the game</button>` : ""}
   <button data-action="moveUp" title="Wins conflicts against the mods below it">Move up</button>
   <button data-action="moveDown">Move down</button>
   <button data-action="open">Open folder</button>

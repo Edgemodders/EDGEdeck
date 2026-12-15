@@ -6,12 +6,13 @@ import fs from "./fsx";
 import * as os from "node:os";
 import * as path from "node:path";
 import { classify, rednodeManifest } from "./classifier";
-import { familyOf, renameFamily, settleNewVersion } from "./families";
+import { familyOf, renameFamily, settleNewVersion, versionFrom } from "./families";
 import { activeFiles, defaultChoices, findFomodRoot, resolveFomod, type FomodConfig, type StepChoice, type Warning } from "./fomod";
 import { finishFomodAdd, prepareFomodAdd } from "./fomodAdd";
 import { deploy, detectChanges, modStatus, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, undo, type Decision, type Lost } from "./deploy";
 import { findSevenZip, removeTemp, unpackOrCopy } from "./extract";
 import { checkFrameworks, frameworkSummary } from "./frameworks";
+import { FolderListings, strays, unknownInGame } from "./handPlaced";
 import { findGame, gameRunning, gameVersion, isGameFolder } from "./game";
 import { addMod, defaultLibraryPath, keepDownload, loadLibrary, modFolder, moveMod, removeMod, saveLibrary, saveMod, type Library, type ModInfo } from "./library";
 import { activeLoadout, importLoadout, listLoadouts, makeActive, saveLoadout } from "./loadouts";
@@ -123,10 +124,15 @@ export const verbs = {
     const sorted = largestFirst ? [...rows].sort((a, b) => b.bytes - a.bytes) : rows;
     const frameworks = p ? checkFrameworks(lib, await gameVersion(game), manifest) : undefined;
     const fwLine = frameworks && frameworks.frameworks.length && frameworkSummary(frameworks) ? `\nframeworks: ${frameworkSummary(frameworks)}` : "";
+    // Files in the game EDGEdeck did not put there: the game loads them whatever the list says.
+    const stray = p ? strays(lib, manifest, new FolderListings(game)) : [];
+    const unknown = p ? unknownInGame(lib, game, manifest) : [];
+    const notFromEdgedeck = { mods: stray.map((x) => ({ family: x.key, name: x.name, on: x.on, files: x.files.length })), other: unknown.map((u) => ({ path: u.path, files: u.files.length })) };
+    const strayLine = stray.length || unknown.length ? `\nin the game, not from EDGEdeck: ${[...stray.map((x) => `${x.name} (${x.files.length} files${x.on ? ", older copies" : ", off"})`), ...unknown.map((u) => `${u.path} (${u.files.length} files)`)].join(", ")}` : "";
     const text =
       (sorted.map((r) => `${r.enabled ? "[x]" : "[ ]"} ${r.id.padEnd(28)} ${(r.version || "").padEnd(8)} ${formatBytes(r.bytes).padStart(8)}  ${r.kinds.join(",").padEnd(22)} ${r.status}`).join("\n") || "no mods") +
-      `\n${formatBytes(sizes.mods)} in mods, ${formatBytes(sizes.downloads)} in kept downloads${sizes.backups ? `, ${formatBytes(sizes.backups)} in deploy backups` : ""}${fwLine}`;
-    return { data: { library: s.libraryRoot, game, gameVersion: frameworks?.game, deployedGameVersion: frameworks?.deployed, sizes, mods: sorted }, text };
+      `\n${formatBytes(sizes.mods)} in mods, ${formatBytes(sizes.downloads)} in kept downloads${sizes.backups ? `, ${formatBytes(sizes.backups)} in deploy backups` : ""}${fwLine}${strayLine}`;
+    return { data: { library: s.libraryRoot, game, gameVersion: frameworks?.game, deployedGameVersion: frameworks?.deployed, sizes, mods: sorted, notFromEdgedeck }, text };
   },
 
   /** One mod in full: files with sizes, where it came from, Nexus data, status and conflicts. */
@@ -185,7 +191,8 @@ export const verbs = {
       }
       if (!c.placements.length) throw new Error("nothing in there looks like a Cyberpunk mod file");
       const manifest = rednodeManifest(c.placements);
-      const mod = addMod(s.lib, c.placements, { name: name ?? manifest?.name ?? modName, version: manifest?.version, source: isFile ? { type: "file", path: keepDownload(s.lib, source) } : { type: "folder", path: source } });
+      // The version as the extension reads it: the package's manifest, else the file or folder name (REDnode-0.98.1).
+      const mod = addMod(s.lib, c.placements, { name: name ?? manifest?.name ?? modName, version: manifest?.version ?? versionFrom(path.basename(source)), source: isFile ? { type: "file", path: keepDownload(s.lib, source) } : { type: "folder", path: source } });
       const settled = settleNewVersion(s.lib, mod);
       const note = settled.replaced ? `; a new version of ${settled.replaced.name} ${settled.replaced.version}, which is off now` : settled.older ? `; older than ${settled.older.version}, so it is off` : "";
       return { data: { added: { id: mod.id, name: mod.name, version: mod.version, kinds: mod.kinds, files: mod.files.length, enabled: mod.enabled }, replaced: settled.replaced?.id, unplaced: c.unplaced }, text: `added ${mod.id} (${mod.files.length} files, ${mod.kinds.join(", ")})${note}; ${mod.enabled ? "it is on, " : ""}deploy to put it in the game${c.unplaced.length ? `; not placed: ${c.unplaced.join(", ")}` : ""}` };

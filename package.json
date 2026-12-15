@@ -144,6 +144,11 @@
         "category": "EDGEdeck"
       },
       {
+        "command": "edgedeck.takeOut",
+        "title": "Take Out Files Not from EDGEdeck",
+        "category": "EDGEdeck"
+      },
+      {
         "command": "edgedeck.rename",
         "title": "Rename...",
         "category": "EDGEdeck"

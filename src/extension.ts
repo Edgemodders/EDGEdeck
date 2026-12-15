@@ -24,6 +24,7 @@ import { cleanChoices, hasFomod, PageColumnsKey } from "./pageColumns";
 import { childName, gatherGroups, groupOfFamily, groupToggle, pageGroups, setFamiliesOn, type PageGroup } from "./pageGroups";
 import { checkFrameworks, frameworkDetail, frameworkSummary, type FrameworkCheck } from "./frameworks";
 import { FrameworkSources, frameworkFamily, frameworkStates, latestFrameworkRelease, missingFrameworks, takeOverFromBuild, type FrameworkRelease, type FrameworkSource, type FrameworkState } from "./frameworkGet";
+import { FolderListings, moveOutOfGame, strays, takenOutFolder, unknownInGame, type Stray, type Unknown } from "./handPlaced";
 import { loadRequirements, needsCount, needsOf, refreshRequirements, saveRequirements, walkRequirements, walkSummary, type RequirementsCache, type Walk, type WalkItem } from "./requirements";
 import { ModsPage, type PageMessage, type PageRow } from "./modsPage";
 import { addSection, deleteSection, moveGroupInSection, moveInSection, moveSection, placeGroupNextTo, placeNextTo, putInSection, renameSection, sectionNameOf, sectionNameProblem, sectionsOf, setSectionOn } from "./sections";
@@ -70,7 +71,10 @@ let globalState: vscode.Memento;
 let bridge: BridgeClient | undefined;
 let bridgeExe = "";
 let scanTimer: NodeJS.Timeout | undefined;
-let state: { plan?: Plan; changes: Change[]; archive?: ArchiveConflictSummary; version?: string; bridgeInfo?: string; bridgeUpdate?: string; setup: SetupStep[]; nxmHandler?: string; edgemodsHandler?: string; vortexMods: number } = { changes: [], setup: [], vortexMods: 0 };
+let state: { plan?: Plan; changes: Change[]; archive?: ArchiveConflictSummary; version?: string; bridgeInfo?: string; bridgeUpdate?: string; setup: SetupStep[]; nxmHandler?: string; edgemodsHandler?: string; vortexMods: number; strays: Map<string, Stray>; unknown: Unknown[] } = { changes: [], setup: [], vortexMods: 0, strays: new Map(), unknown: [] };
+
+/** The game folder's listings for the stray scan, read again when the deploy record or the game changes. */
+let gameListings: { key: string; listings: FolderListings } | undefined;
 const archiveCache = new Map<string, { mtimeMs: number; resources: Map<string, string> }>();
 
 export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
@@ -125,6 +129,11 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
     vscode.commands.registerCommand("edgedeck.importLoadout", () => run(importLoadoutCommand)),
     vscode.commands.registerCommand("edgedeck.deploy", () => run(deployCommand)),
     vscode.commands.registerCommand("edgedeck.undo", () => run(undoCommand)),
+    vscode.commands.registerCommand("edgedeck.takeOut", () =>
+      run(async () => {
+        await takeOutCommand({ all: true });
+      }),
+    ),
     vscode.commands.registerCommand("edgedeck.runGame", () => run(runGameCommand)),
     vscode.commands.registerCommand("edgedeck.hideOff", () => setHideOff(true)),
     vscode.commands.registerCommand("edgedeck.showAll", () => setHideOff(false)),
@@ -875,6 +884,7 @@ function refresh(): void {
   } else {
     state = { ...state, plan: undefined, changes: [] };
   }
+  scanStrays(gamePath);
   seenManifestTime = readManifest(gamePath)?.time;
   void vscode.commands.executeCommand("setContext", "edgedeck.empty", !library || library.mods.length === 0);
   void vscode.commands.executeCommand("setContext", "edgedeck.deployed", !!readManifest(gamePath));
@@ -888,6 +898,143 @@ function refresh(): void {
   updateChanges();
   clearTimeout(scanTimer);
   scanTimer = setTimeout(() => void run(() => scanArchives(false)), 400);
+}
+
+/**
+ * Files in the game folder EDGEdeck did not put there (handPlaced.ts): by mod in `state.strays`, and
+ * folders of no mod in `state.unknown`. The folder listings are read again only when the deploy record
+ * changes (a deploy or undo, here or from the command line) or after a reload or a take-out, so a
+ * toggle costs set lookups, not a walk of the game folder.
+ */
+function scanStrays(gamePath: string): void {
+  if (!library || !isGameFolder(gamePath)) {
+    state = { ...state, strays: new Map(), unknown: [] };
+    return;
+  }
+  try {
+    const manifest = readManifest(gamePath);
+    const key = `${gamePath}|${manifest?.time ?? ""}`;
+    if (gameListings?.key !== key) {
+      gameListings = { key, listings: new FolderListings(gamePath) };
+      state = { ...state, unknown: unknownInGame(library, gamePath, manifest) };
+    }
+    state = { ...state, strays: new Map(strays(library, manifest, gameListings.listings).map((s) => [s.key, s])) };
+  } catch (err) {
+    log.appendLine(`Could not look for files placed outside EDGEdeck: ${String(err)}`);
+    state = { ...state, strays: new Map(), unknown: [] };
+  }
+}
+
+/** Forgets the game folder's listings, so the next refresh reads them again. */
+function rescanGameFolder(): void {
+  gameListings = undefined;
+}
+
+/** "3 files in game not from EDGEdeck", for a mod's status. */
+function strayText(n: number): string {
+  return `${n.toLocaleString()} file${n === 1 ? "" : "s"} in game not from EDGEdeck`;
+}
+
+const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+
+/** Each thing in the game EDGEdeck did not place, as a line: "REDnode (off, 9,212 files)", "red4ext/plugins/REDswap (2 files)". */
+function strayLines(): string[] {
+  return [
+    ...[...state.strays.values()].map((s) => `${s.name} (${s.on ? "older files" : "off"}, ${plural(s.files.length, "file")})`),
+    ...state.unknown.map((u) => `${u.path} (${plural(u.files.length, "file")})`),
+  ];
+}
+
+/** A list of lines for a message: the first `max`, then "and N more". */
+function listSome(lines: string[], max = 8): string {
+  return lines.length > max ? `${lines.slice(0, max).join("\n")}\nand ${lines.length - max} more` : lines.join("\n");
+}
+
+/** For the deploy message: what is in the game that EDGEdeck did not put there; empty when nothing. */
+function strayNote(): string {
+  const mods = [...state.strays.values()];
+  const n = state.unknown.length;
+  if (!mods.length && !n) return "";
+  const named = mods.slice(0, 3).map((s) => `${s.name} (${plural(s.files.length, "file")}${s.on ? "" : ", off"})`);
+  const more = mods.length > 3 ? `${mods.length - 3} more mods` : "";
+  const other = n ? `${plural(n, "other thing")} in the mod folders` : "";
+  return ` In the game but not from EDGEdeck: ${[...named, more, other].filter(Boolean).join(", ")}.`;
+}
+
+/**
+ * Before Run game: the game loads what is in its folder, whatever EDGEdeck's list says. Warns while
+ * anything is there that EDGEdeck did not put there, once for each set (Start anyway remembers it).
+ * False when the player chose not to start.
+ */
+async function strayWarning(): Promise<boolean> {
+  rescanGameFolder();
+  refresh();
+  const lines = strayLines();
+  if (!lines.length) return true;
+  const print = JSON.stringify(lines);
+  if (globalState.get<string>("edgedeck.strayAccepted") === print) return true;
+  const a = await vscode.window.showWarningMessage(
+    "These are in the game folder, but EDGEdeck did not put them there. The game loads them whatever EDGEdeck's list says.",
+    { modal: true, detail: `${listSome(lines)}\n\nTake them out moves them into the library's taken-out folder; nothing is deleted.` },
+    "Take them out",
+    "Start anyway",
+  );
+  if (a === "Start anyway") {
+    void globalState.update("edgedeck.strayAccepted", print);
+    return true;
+  }
+  if (a === "Take them out") return takeOutCommand({ all: true });
+  return false;
+}
+
+/**
+ * Take out of the game: files EDGEdeck did not put there, moved into `<library>/taken-out/<time>/`
+ * with their game paths, after one modal. A mod's (`mod`), the folders of no mod (`unknown`), or both
+ * (`all`). True when they were moved.
+ */
+async function takeOutCommand(what: { mod?: ModInfo; unknown?: boolean; all?: boolean }): Promise<boolean> {
+  if (!library) return false;
+  const { gamePath } = settings();
+  rescanGameFolder();
+  refresh();
+  const mods = what.mod ? [state.strays.get(familyKey(what.mod))].filter((s): s is Stray => !!s) : what.all ? [...state.strays.values()] : [];
+  const unknown = what.unknown || what.all ? state.unknown : [];
+  const files = [...mods.flatMap((s) => s.files), ...unknown.flatMap((u) => u.files)];
+  if (!files.length) {
+    void vscode.window.showInformationMessage("Nothing in the game folder here that EDGEdeck did not put there.");
+    return false;
+  }
+  if (!(await gameClosed("taking files out of the game"))) return false;
+  const dest = takenOutFolder(library.root);
+  const one = mods.length === 1 && !unknown.length ? mods[0] : undefined;
+  const question = one
+    ? `${plural(one.files.length, "file")} of ${one.name} ${one.files.length === 1 ? "is" : "are"} in the game folder, but EDGEdeck did not put ${one.files.length === 1 ? "it" : "them"} there (copied by hand or by another tool)${one.on ? ": older copies the game still loads" : ", and the mod is off"}. Take ${one.files.length === 1 ? "it" : "them"} out of the game?`
+    : `Take these out of the game? EDGEdeck did not put them there (copied by hand or by another tool), and the game loads them.`;
+  const lines = [...mods.map((s) => `${s.name} (${s.on ? "older files" : "off"}, ${plural(s.files.length, "file")})`), ...unknown.map((u) => `${u.path} (${plural(u.files.length, "file")})`)];
+  const a = await vscode.window.showWarningMessage(question, { modal: true, detail: `${one ? "" : `${listSome(lines)}\n\n`}They move to ${dest}, keeping their folders; nothing is deleted.` }, "Take them out");
+  if (a !== "Take them out") return false;
+  const result = await withBridgeStopped(async () => moveOutOfGame(gamePath, files, dest));
+  log.appendLine(`Took out of the game: ${result.moved} files into ${dest}${result.failed.length ? `; in use, left in place: ${result.failed.join(", ")}` : ""}`);
+  rescanGameFolder();
+  refresh();
+  const redeploy = mods.some((s) => s.on) && pendingCount() > 0 ? " Deploy to put the library's own files in." : "";
+  const failed = result.failed.length ? ` ${plural(result.failed.length, "file")} would not move (in use); see the log.` : "";
+  void vscode.window.showInformationMessage(`Took ${plural(result.moved, "file")} out of the game.${redeploy}${failed}`, "Open the folder").then((b) => {
+    if (b) void vscode.env.openExternal(vscode.Uri.file(dest));
+  });
+  return result.failed.length === 0;
+}
+
+/** Reveal in File Explorer for a path in the game folder: a folder opens, a file is selected. */
+async function revealInGame(rel: string | undefined): Promise<void> {
+  if (!rel) return;
+  const abs = path.join(settings().gamePath, ...rel.split("/"));
+  if (!fs.existsSync(abs)) {
+    void vscode.window.showInformationMessage(`${rel} is no longer in the game folder.`);
+    return;
+  }
+  if (fs.statSync(abs).isDirectory()) await vscode.env.openExternal(vscode.Uri.file(abs));
+  else await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(abs));
 }
 
 /** More than 0 while EDGEdeck replaces or deletes files the bridge may have open: no scan starts it then. */
@@ -963,6 +1110,10 @@ function statusFor(mod: ModInfo, withUpdate = true): string {
   // The page shows these two as links of their own. A missing requirement goes first: the side bar
   // cuts the status short, and that is the part that says the mod likely won't work.
   const needs = withUpdate ? needsFor(mod) : 0;
+  // Files of this mod in the game that EDGEdeck did not put there: next to first, the game loads them
+  // whatever the list says.
+  const stray = withUpdate ? state.strays.get(familyKey(mod)) : undefined;
+  if (stray) parts.unshift(strayText(stray.files.length));
   if (needs) parts.unshift(`needs ${needs} mod${needs === 1 ? "" : "s"}`);
   const a = state.archive;
   if (a && mod.enabled) {
@@ -1067,6 +1218,7 @@ function detailData(mod: ModInfo) {
     review: library ? familyOf(library, mod).mods.find((m) => m.fomod?.pending)?.fomod?.pending?.version : undefined,
     versions: library ? familyOf(library, mod).mods.map((m) => ({ id: m.id, version: m.version, enabled: m.enabled })) : [],
     needs: library ? needsOf(library, requirementsCache, mod.source.modId, settings().gamePath) : undefined,
+    strays: state.strays.get(familyKey(mod))?.files.length,
     page: (() => {
       const g = library ? groupOfFamily(pageGroups(families(library)), familyKey(mod)) : undefined;
       return g ? { name: g.name, files: g.families.map((f) => ({ id: f.active.id, name: childName(g, f), enabled: f.on })) } : undefined;
@@ -1132,6 +1284,7 @@ function pageRow(fam: Family, manifestMods: Set<string>, viewed?: { mod: ModInfo
     conflicts: p ? p.conflicts.filter((c) => c.winner === mod.id || c.losers.includes(mod.id)).length : 0,
     update: fam.update?.version,
     needs: needsFor(mod, viewed ? viewed.enabled : mod.enabled),
+    strays: state.strays.get(fam.key)?.files.length,
     nexusId: fam.nexusId,
     // Another loadout than the active one: the game is not its business here.
     oneMod: viewed ? undefined : oneModAction(mod),
@@ -1191,6 +1344,7 @@ async function pageData() {
     frameworks: frameworkNote(),
     setup: state.setup.map((s) => ({ id: s.id, label: s.label, detail: s.detail })),
     project: projectFile && !followed ? { name: projectName(projectFile), packed: hasPackedFiles(projectFile) } : undefined,
+    unknown: state.unknown.map((u) => ({ path: u.path, files: u.files.length })),
   };
 }
 
@@ -1278,6 +1432,11 @@ async function pageAction(m: PageMessage): Promise<void> {
       return showChanges(m.id);
     case "addProject":
       return addProjectCommand(currentProject());
+    case "takeOutUnknown":
+      await takeOutCommand({ unknown: true });
+      return;
+    case "revealGame":
+      return revealInGame(m.id);
     case "getBridge":
       return getBridgeCommand().then(() => refreshSetup());
     case "setup": {
@@ -1402,6 +1561,9 @@ async function pageAction(m: PageMessage): Promise<void> {
       break;
     case "requirements":
       await checkRequirementsCommand(mod);
+      break;
+    case "takeOut":
+      await takeOutCommand({ mod });
       break;
     case "deployOne":
       await deployOrUndeployCommand(mod);
@@ -1920,6 +2082,9 @@ async function detailAction(action: string, id: string): Promise<void> {
       break;
     case "rename":
       await renameCommand(mod);
+      break;
+    case "takeOut":
+      await takeOutCommand({ mod });
       break;
     case "nexus":
       await nexusOpenCommand(mod);
@@ -2605,6 +2770,7 @@ async function runGameCommandWork(): Promise<void> {
   if (library && pendingCount() > 0 && !vortexManages(gamePath)) {
     if (!(await deployNow())) return;
   }
+  if (!(await strayWarning())) return;
   const target = launchTarget(gamePath, vscode.workspace.getConfiguration("edgedeck").get<"auto" | "steam" | "exe">("launch", "auto"));
   if (target.kind === "steam") {
     log.appendLine(`Run game: ${target.url}`);
@@ -2766,11 +2932,16 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
   const what = result.changes.length
     ? [result.linked ? `${plural(result.linked, "file")} for ${plural(touched, "mod")}` : "", result.removed ? `${plural(result.removed, "file")} removed${gone ? ` for ${plural(gone, "mod")}` : ""}` : ""].filter(Boolean).join(", ")
     : "nothing changed";
-  const buttons = [...(report ? ["View"] : []), ...(n ? ["Show conflicts"] : [])];
+  const strayMsg = strayNote();
+  const buttons = [...(report ? ["View"] : []), ...(n ? ["Show conflicts"] : []), ...(strayMsg ? ["Take them out"] : [])];
   const waitingNote = result.waiting ? ` Changes for other mods (${plural(result.waiting, "file")}) wait for the next Deploy.` : "";
-  void vscode.window.showInformationMessage(`Deployed${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${conflictNote}${redmodNote}${waitingNote}`, ...buttons).then((a) => {
+  void vscode.window.showInformationMessage(`Deployed${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${conflictNote}${redmodNote}${waitingNote}${strayMsg}`, ...buttons).then((a) => {
     if (a === "View" && report) void vscode.commands.executeCommand("markdown.showPreview", vscode.Uri.file(report)).then(undefined, () => vscode.window.showTextDocument(vscode.Uri.file(report!)));
     else if (a === "Show conflicts") void showConflicts();
+    else if (a === "Take them out")
+      void run(async () => {
+        await takeOutCommand({ all: true });
+      });
   });
   warnLostProjects(result, only);
   return result;

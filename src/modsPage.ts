@@ -33,6 +33,8 @@ export interface PageRow {
   update?: string;
   /** The mod's own Nexus requirements missing from the library or off, while it is on (requirements.ts). */
   needs?: number;
+  /** Files of this mod in the game that EDGEdeck did not put there (handPlaced.ts). */
+  strays?: number;
   nexusId?: number;
   /** What the row's Deploy/Undeploy button does; none while the page shows another loadout. */
   oneMod?: "deploy" | "undeploy";
@@ -95,13 +97,15 @@ export interface PageData {
   setup: { id: string; label: string; detail: string }[];
   /** The REDcode project open in this window while no mod follows it: a line that adds it. */
   project?: { name: string; packed: boolean };
+  /** Folders and files in the game's mod folders that no mod in the library has and EDGEdeck did not put there. */
+  unknown?: { path: string; files: number }[];
   /** The player's choices from the Columns button (pageColumns.ts); a column not in them starts as its default. */
   columns: ColumnChoices;
 }
 
 export interface PageMessage {
   action:
-    | "setup" | "reviewFomod" | "downloads" | "getBridge" | "changes" | "toggle" | "details" | "activate" | "moveUp" | "moveDown" | "open" | "nexus" | "update" | "remove" | "add" | "deploy" | "run" | "undo" | "updates" | "conflicts" | "signIn" | "library" | "moveLibrary" | "getFrameworks" | "updateAll" | "checkUpdate" | "deployOne" | "requirements" | "addProject"
+    | "setup" | "reviewFomod" | "downloads" | "getBridge" | "changes" | "toggle" | "details" | "activate" | "moveUp" | "moveDown" | "open" | "nexus" | "update" | "remove" | "add" | "deploy" | "run" | "undo" | "updates" | "conflicts" | "signIn" | "library" | "moveLibrary" | "getFrameworks" | "updateAll" | "checkUpdate" | "deployOne" | "requirements" | "addProject" | "takeOut" | "takeOutUnknown" | "revealGame"
     | "sectionOn" | "newSection" | "renameSection" | "deleteSection" | "moveSection" | "pickSection" | "putIn" | "place" | "fold" | "sectionMoveMods" | "sectionRemoveMods"
     | "loadoutView" | "loadoutNew" | "loadoutRename" | "loadoutDelete" | "loadoutActivate" | "loadoutExport" | "loadoutImport"
     | "groupOn" | "groupMove" | "groupSection" | "groupNexus" | "groupCheck" | "groupRemove" | "placeGroup"
@@ -191,6 +195,7 @@ function facetsOf(r: PageRow): string[] {
   if (r.update) f.push("update");
   if (r.review) f.push("review");
   if (r.needs) f.push("needs");
+  if (r.strays) f.push("strays");
   return f;
 }
 
@@ -206,6 +211,7 @@ const FacetLabels: [string, string][] = [
   ["update", "Update available"],
   ["review", "Options to review"],
   ["needs", "Needs mods"],
+  ["strays", "Not from EDGEdeck"],
 ];
 
 /** A time in seconds as YYYY-MM-DD in local time; empty for 0. */
@@ -233,7 +239,7 @@ export function renderPage(d: PageData, csp: string): string {
   const span = (fixed: number) => `colspan="${fixed + shownCount}" data-fixed="${fixed}"`;
   const groupName = new Map(d.sections.flatMap((s) => s.groups.map((g) => [g.key, g.name] as const)));
   const row = (r: PageRow, section: string, first: boolean, last: boolean) => {
-    const statusClass = r.review || r.changed || r.conflicts ? "warn" : r.needsDeploy ? "pend" : r.deployed && r.enabled ? "ok" : "dim";
+    const statusClass = r.review || r.changed || r.conflicts || r.strays ? "warn" : r.needsDeploy ? "pend" : r.deployed && r.enabled ? "ok" : "dim";
     const oneTitle =
       r.oneMod === "undeploy"
         ? r.enabled
@@ -270,7 +276,7 @@ export function renderPage(d: PageData, csp: string): string {
       size: `<td class="mono size col-size" data-size="${r.size}" title="${r.size.toLocaleString()} bytes in the library">${fmt(r.size)}</td>`,
       added: `<td class="mono upd8 col-added">${day(r.added)}</td>`,
       updated: `<td class="mono upd8 col-updated">${day(r.updated)}</td>`,
-      status: `<td class="${statusClass} col-status">${r.needs ? `<a class="upd need" data-msg='${msg({ action: "requirements", id: r.id })}' title="See what it needs and get it">needs ${r.needs} mod${r.needs === 1 ? "" : "s"}</a>` : ""}${r.review ? `<a class="st" data-msg='${msg({ action: "reviewFomod", id: r.id })}' title="Open the installer for the downloaded update">${esc(r.status)}</a>` : r.needsDeploy || r.changed ? `<a class="st" data-msg='${msg({ action: "changes", id: r.id })}' title="What the next deploy does for this mod">${esc(r.status)}</a>` : esc(r.status)}${r.update ? `<a class="upd" data-msg='${msg({ action: "update", id: r.id })}' title="Download ${esc(r.update)} from Nexus and put it in this mod's place">update ${esc(r.update)} available</a>` : ""}</td>`,
+      status: `<td class="${statusClass} col-status">${r.needs ? `<a class="upd need" data-msg='${msg({ action: "requirements", id: r.id })}' title="See what it needs and get it">needs ${r.needs} mod${r.needs === 1 ? "" : "s"}</a>` : ""}${r.strays ? `<a class="upd" data-msg='${msg({ action: "takeOut", id: r.id })}' title="Take them out of the game">${r.strays.toLocaleString()} file${r.strays === 1 ? "" : "s"} in game not from EDGEdeck</a>` : ""}${r.review ? `<a class="st" data-msg='${msg({ action: "reviewFomod", id: r.id })}' title="Open the installer for the downloaded update">${esc(r.status)}</a>` : r.needsDeploy || r.changed ? `<a class="st" data-msg='${msg({ action: "changes", id: r.id })}' title="What the next deploy does for this mod">${esc(r.status)}</a>` : esc(r.status)}${r.update ? `<a class="upd" data-msg='${msg({ action: "update", id: r.id })}' title="Download ${esc(r.update)} from Nexus and put it in this mod's place">update ${esc(r.update)} available</a>` : ""}</td>`,
     };
     // data-name to data-status are what a click on a heading sorts by.
     return `<tr draggable="true" data-id="${esc(r.id)}" data-group="${esc(section)}"${r.group ? ` data-pg="${esc(r.group)}"` : ""} data-facets="${facetsOf(r).join(" ")}" data-text="${esc(text)}" data-name="${esc(r.name)}" data-ver="${esc(r.version)}" data-kind="${esc(kindTags(r.kinds, r.fomod).join(" "))}" data-size="${r.size}" data-added="${r.added}" data-updated="${r.updated}" data-status="${esc(r.status)}" class="${[r.enabled ? "" : "offrow", r.project ? "projrow" : ""].join(" ").trim()}">
@@ -440,6 +446,8 @@ input[type=checkbox] { accent-color: var(--yellow); width: 15px; height: 15px; c
 .setup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; color: var(--dim); }
 .note { border: 1px solid var(--yellow); color: var(--yellow); padding: 8px 12px; margin-bottom: 12px; }
 .projline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px solid var(--cyan); color: var(--cyan); padding: 6px 12px; margin-bottom: 12px; } .projline b { color: var(--fg); font-weight: 600; }
+.strayline { display: flex; align-items: flex-start; gap: 12px; border: 1px solid var(--yellow); color: var(--yellow); padding: 6px 12px; margin-bottom: 12px; } .strayline details { flex: 1; } .strayline summary { cursor: pointer; }
+.strayline ul { list-style: none; margin: 6px 0 0; padding: 0; color: var(--fg); } .strayline li { display: flex; align-items: center; gap: 6px; padding: 1px 0; } .strayline .ico { width: 22px; height: 22px; }
 .proj { font-family: var(--vscode-editor-font-family); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border: 1px solid var(--cyan); color: var(--cyan); margin-left: 6px; white-space: nowrap; }
 tr.projrow td.chk { box-shadow: inset 2px 0 0 var(--cyan); }
 .colpick { position: relative; } #cols.active { color: var(--yellow); border-color: var(--yellow); }
@@ -466,6 +474,7 @@ ${PageColumns.map((c) => `table.hide-${c.id} .col-${c.id} { display: none; }`).j
 </div>
 ${d.vortex ? `<div class="note">Vortex manages this game folder. Purge in Vortex before deploying with EDGEdeck.</div>` : ""}
 ${d.setup.length ? `<div class="setup"><span>Set up:</span>${d.setup.map((s) => `<button data-msg='${msg({ action: "setup", id: s.id })}' title="${esc(s.detail)}">${esc(s.label)}</button>`).join("")}</div>` : ""}
+${d.unknown?.length ? `<div class="strayline"><details><summary>${d.unknown.length} thing${d.unknown.length === 1 ? "" : "s"} in the game's mod folders ${d.unknown.length === 1 ? "is" : "are"} not from EDGEdeck, and no mod in the library has ${d.unknown.length === 1 ? "it" : "them"}. The game loads ${d.unknown.length === 1 ? "it" : "them"} all the same.</summary><ul>${d.unknown.map((u) => `<li><button class="ico" data-msg='${msg({ action: "revealGame", id: u.path })}' title="Reveal in File Explorer" aria-label="Reveal in File Explorer">${icon("folder")}</button> ${esc(u.path)} <span class="dim">(${u.files.toLocaleString()} file${u.files === 1 ? "" : "s"})</span></li>`).join("")}</ul></details><button data-msg='${msg({ action: "takeOutUnknown" })}' title="Kept in the library">Take them out</button></div>` : ""}
 ${d.project ? `<div class="projline"><span>The open project <b>${esc(d.project.name)}</b> is not in the library${d.project.packed ? "" : ", and has no packed files yet: pack it in REDcode first"}.</span><button data-msg='${msg({ action: "addProject" })}' title="Follows each pack">Add from REDcode project</button></div>` : ""}
 <div class="loadouts">
   <span class="ltitle">Loadout</span>
