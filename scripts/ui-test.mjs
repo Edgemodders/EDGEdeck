@@ -21,7 +21,28 @@ fs.mkdirSync(path.join(tmp, "workspace"), { recursive: true });
 // downloads through EDGEdeck among them) would go to the test copy from then on: put it back after.
 const protocolKey = "HKCU\\Software\\Classes\\vscode\\shell\\open\\command";
 const readProtocol = () => /REG_SZ\s+(.+)$/m.exec(spawnSync("reg", ["query", protocolKey, "/ve"], { encoding: "utf8" }).stdout ?? "")?.[1].trim();
-const protocolBefore = readProtocol();
+// What is found at the start may be a test copy itself: left by a run that was killed, or by another
+// repo's test that was running (2026-12-15: two tests each put back the other's copy). Never give the
+// links back to one: use the last real editor seen, kept in a file, else the installed VS Code.
+const isTestCopy = (command) => /[\\/]\.vscode-test[\\/]|[\\/]te?mp[\\/]/i.test(command);
+const protocolNote = path.join(root, ".vscode-test", "vscode-links.txt");
+const installed = path.join(process.env.LOCALAPPDATA ?? "", "Programs", "Microsoft VS Code", "Code.exe");
+const found = readProtocol();
+let protocolBefore;
+if (found && !isTestCopy(found)) {
+  protocolBefore = found;
+  fs.mkdirSync(path.dirname(protocolNote), { recursive: true });
+  fs.writeFileSync(protocolNote, found);
+} else if (found && fs.existsSync(protocolNote)) protocolBefore = fs.readFileSync(protocolNote, "utf8");
+else if (found && fs.existsSync(installed)) protocolBefore = `"${installed}" --open-url -- "%1"`;
+// On every way out that runs code: the end, a failure, Ctrl+C, a closed terminal.
+process.on("exit", () => {
+  if (!protocolBefore || readProtocol() === protocolBefore) return;
+  const r = spawnSync("reg", ["add", protocolKey, "/ve", "/d", protocolBefore, "/f"]);
+  if (r.status === 0) console.log("ui test: gave vscode:// links back to " + protocolBefore);
+  else console.error("ui test: could not give vscode:// links back to " + protocolBefore);
+});
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(1));
 
 try {
   await runTests({
@@ -36,8 +57,4 @@ try {
   process.exitCode = 1;
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
-  if (protocolBefore && readProtocol() !== protocolBefore) {
-    spawnSync("reg", ["add", protocolKey, "/ve", "/d", protocolBefore, "/f"]);
-    console.log("ui test: gave vscode:// links back to " + protocolBefore);
-  }
 }

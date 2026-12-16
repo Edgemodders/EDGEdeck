@@ -2833,23 +2833,32 @@ const deployNow = single("gameFolder", "A deploy is already under way.", deployN
 /**
  * EDGEdeck: Deploy, for the command and the API: asks about changed files, deploys, reports.
  * With `only`, deploys that one mod's changes (the API's deployMod): its questions are about its own
- * paths, and other mods' changes keep waiting. Undefined when refused or cancelled.
+ * paths, and other mods' changes keep waiting. `turn` switches that mod on or off first, once the game
+ * is known to be closed. Undefined when refused or cancelled.
  */
-async function deployNowWork(only?: ModInfo): Promise<DeployResult | undefined> {
+async function deployNowWork(only?: ModInfo, turn?: "on" | "off"): Promise<DeployResult | undefined> {
   if (!library) return;
-  // The toast shows at the click: the checks before the deploy can take seconds on a large library.
-  return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: only ? `Deploying ${only.name}` : "Deploying", cancellable: false }, async (progress) => {
+  // The toast shows at the click. Nothing slow may run before it: the check for a running game alone
+  // blocks for 1.4 s on the owner's PC (tasklist), and the rest takes seconds on a large library.
+  const title = only ? `${turn === "off" ? "Undeploying" : "Deploying"} ${only.name}` : "Deploying";
+  return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title, cancellable: false }, async (progress) => {
     progress.report({ message: "getting ready" });
     await new Promise((res) => setTimeout(res, 20));
-    return deployFlow(progress, only);
+    return deployFlow(progress, only, turn);
   });
 }
 
 /** deployNowWork's steps, under its progress toast. */
-async function deployFlow(progress: vscode.Progress<{ message?: string; increment?: number }>, only?: ModInfo): Promise<DeployResult | undefined> {
+async function deployFlow(progress: vscode.Progress<{ message?: string; increment?: number }>, only?: ModInfo, turn?: "on" | "off"): Promise<DeployResult | undefined> {
   if (!library) return;
   const { gamePath } = settings();
-  if (!(await gameClosed("deploying"))) return;
+  if (!(await gameClosed(turn === "off" ? "undeploying" : "deploying"))) return;
+  if (only && turn && only.enabled !== (turn === "on")) {
+    only.enabled = turn === "on";
+    saveMod(library, only);
+    log.appendLine(`${only.name}: ${turn}`);
+    refresh();
+  }
   if (vortexManages(gamePath)) {
     const a = await vscode.window.showWarningMessage(
       "Vortex manages this game folder, and two managers cannot share one. In Vortex, choose Mods > Purge, then deploy here. Until then EDGEdeck only reads.",
@@ -2989,14 +2998,8 @@ async function deployOrUndeployCommand(mod: ModInfo | undefined): Promise<void> 
  * into the game; other mods' changes keep waiting.
  */
 async function deployModCommand(mod: ModInfo | undefined): Promise<void> {
-  if (!mod || !library || !(await gameClosed("deploying"))) return;
-  if (!mod.enabled) {
-    mod.enabled = true;
-    saveMod(library, mod);
-    log.appendLine(`${mod.name}: on`);
-    refresh();
-  }
-  await deployNow(mod);
+  if (!mod || !library) return;
+  await deployNow(mod, "on");
 }
 
 /** Undeploy: turned off, then only its files leave the game; other mods' changes keep waiting. */
@@ -3007,14 +3010,7 @@ async function undeployModCommand(mod: ModInfo | undefined): Promise<void> {
     void vscode.window.showInformationMessage(`${mod.name} is not in the game.${mod.enabled ? " It is on, so the next Deploy puts it there; turn it off to keep it out." : ""}`);
     return;
   }
-  if (!(await gameClosed("undeploying"))) return;
-  if (mod.enabled) {
-    mod.enabled = false;
-    saveMod(library, mod);
-    log.appendLine(`${mod.name}: off`);
-    refresh();
-  }
-  await deployNow(mod);
+  await deployNow(mod, "off");
 }
 
 /**
