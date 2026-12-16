@@ -2964,7 +2964,7 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
   const strayMsg = strayNote();
   const buttons = [...(report ? ["View"] : []), ...(n ? ["Show conflicts"] : []), ...(strayMsg ? ["Take out..."] : [])];
   const waitingNote = result.waiting ? ` Changes for other mods (${plural(result.waiting, "file")}) wait for the next Deploy.` : "";
-  void vscode.window.showInformationMessage(`Deployed${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${conflictNote}${redmodNote}${waitingNote}${strayMsg}`, ...buttons).then((a) => {
+  void vscode.window.showInformationMessage(`${only && !only.enabled ? "Undeployed" : "Deployed"}${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${conflictNote}${redmodNote}${waitingNote}${strayMsg}`, ...buttons).then((a) => {
     if (a === "View" && report) void vscode.commands.executeCommand("markdown.showPreview", vscode.Uri.file(report)).then(undefined, () => vscode.window.showTextDocument(vscode.Uri.file(report!)));
     else if (a === "Show conflicts") void showConflicts();
     else if (a === "Take out...")
