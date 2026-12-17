@@ -19,6 +19,7 @@ How to keep it:
 
 **Changed**
 
+- Turning a mod off and deploying no longer brings back a hand copy of it that EDGEdeck had replaced: the copy stays in the library's `backup` folder and the message says so. Only in the folders mods use; a file of the game's own still goes back, and **Undo deploy** still puts everything back
 - EDGEdeck's MCP server and command line (`@edgemodders/edgedeck-mcp` on npm), started without `--library`, use the library set in the extension's **Library path** setting in VS Code, so an assistant sees a library you moved; the same for the game folder without `--game` (https://github.com/Edgemodders/EDGEdeck/issues/20)
 - **Get the frameworks** offers the official release in place of a framework build of your own (on, with no version, not from Nexus): ticked, it goes in under the framework's real name with its version, on where your build was, and your build is kept, off, so update checks can follow the framework again
 - Deploy shows its progress notification as soon as you click, saying what it is doing (looking for changed files, stopping REDbridge, the file count, preparing REDmod mods), and the file count moves while it works; before, nothing showed for some seconds on a large library
@@ -28,6 +29,7 @@ How to keep it:
 - `edgedeck add` on the command line (and `edgedeck_add` for assistants) reads the version from the file or folder name, as the extension does (`REDnode-0.98.1` is version 0.98.1); before, a mod added there had no version unless it was a REDnode package
 - A deploy stopped partway (a file in use) now records the files it already put in, so Undo deploy and the next deploy take them out instead of treating them as files placed by hand
 - A deploy of thousands of files is faster
+- A file in the game that is in the way of a deploy is moved aside also when the library is on another drive; before, that deploy stopped with an error. A second file in the way at the same path no longer overwrites the first one's backup
 
 ## 0.37.0 (2026-12-13)
 

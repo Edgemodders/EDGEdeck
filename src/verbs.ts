@@ -264,7 +264,7 @@ export const verbs = {
     const packages = only ? (result.changes.some((c) => c.path.toLowerCase().startsWith("mods/")) ? deployedRedmodPackages(s.lib, s.game) : []) : enabledRedmodPackages(s.lib);
     const redmod = packages.length ? await deployRedmod(s.lib, s.game, undefined, packages) : undefined;
     const report = writeDeployReport(s.lib, s.game, result);
-    const text = `deployed${only ? ` ${only} only` : ""} (${result.method}): ${result.linked} added for ${modsTouched(result).length} mod(s), ${result.removed} removed, ${result.kept} unchanged; ${result.modsInGame} mod(s) in the game; report ${report}${result.skipped.length ? `; skipped (changed in game folder, answer with keep or restore): ${result.skipped.join(", ")}` : ""}${redmod ? `; REDmod: ${redmod.ran ? `${redmod.packages.length} prepared` : redmod.output}` : ""}${result.waiting ? `; ${result.waiting} file(s) of other mods' changes still waiting` : ""}${lostProjectsText(s.lib, result.lost)}`;
+    const text = `deployed${only ? ` ${only} only` : ""} (${result.method}): ${result.linked} added for ${modsTouched(result).length} mod(s), ${result.removed} removed, ${result.kept} unchanged${result.copiesKept ? `, ${result.copiesKept} older hand copies kept in the library` : ""}; ${result.modsInGame} mod(s) in the game; report ${report}${result.skipped.length ? `; skipped (changed in game folder, answer with keep or restore): ${result.skipped.join(", ")}` : ""}${redmod ? `; REDmod: ${redmod.ran ? `${redmod.packages.length} prepared` : redmod.output}` : ""}${result.waiting ? `; ${result.waiting} file(s) of other mods' changes still waiting` : ""}${lostProjectsText(s.lib, result.lost)}`;
     return { data: { ...result, redmod, report }, text };
   },
 
@@ -272,7 +272,7 @@ export const verbs = {
     gameReady(s);
     if (gameRunning()) throw new Error("Cyberpunk 2077 is running; it keeps mod files open. Quit the game, then undo");
     const result = undo(s.lib, s.game);
-    return { data: result, text: `undo: ${result.removed} removed${result.skipped.length ? `; left alone: ${result.skipped.join(", ")}` : ""}` };
+    return { data: result, text: `undo: ${result.removed} removed${result.putBack ? `, ${result.putBack} put back` : ""}${result.skipped.length ? `; left alone: ${result.skipped.join(", ")}` : ""}` };
   },
 
   /** Files changed, missing or whose library copy is gone since the last deploy. */

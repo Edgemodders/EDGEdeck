@@ -2935,7 +2935,7 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
       throw lockedFileError(err);
     }
   });
-  log.appendLine(`Deployed${only ? ` ${only.name} only` : ""} (${result.method}): ${result.linked} added, ${result.removed} removed, ${result.kept} unchanged, ${result.backedUp} backed up${result.skipped.length ? `, skipped ${result.skipped.join(", ")}` : ""}${result.waiting ? `, ${result.waiting} waiting for other mods` : ""}`);
+  log.appendLine(`Deployed${only ? ` ${only.name} only` : ""} (${result.method}): ${result.linked} added, ${result.removed} removed, ${result.kept} unchanged, ${result.backedUp} backed up, ${result.copiesKept} hand copies kept in the library${result.skipped.length ? `, skipped ${result.skipped.join(", ")}` : ""}${result.waiting ? `, ${result.waiting} waiting for other mods` : ""}`);
   let redmodNote = "";
   // REDmod compiles every package in the game at once. One mod's deploy runs it when it changed a
   // REDmod file, over the packages then in the game rather than every one that is on.
@@ -2962,9 +2962,10 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
     ? [result.linked ? `${plural(result.linked, "file")} for ${plural(touched, "mod")}` : "", result.removed ? `${plural(result.removed, "file")} removed${gone ? ` for ${plural(gone, "mod")}` : ""}` : ""].filter(Boolean).join(", ")
     : "nothing changed";
   const strayMsg = strayNote();
+  const copyNote = result.copiesKept ? ` The older ${plural(result.copiesKept, "file")} placed by hand stay${result.copiesKept === 1 ? "s" : ""} in the library, out of the game.` : "";
   const buttons = [...(report ? ["View"] : []), ...(n ? ["Show conflicts"] : []), ...(strayMsg ? ["Take out..."] : [])];
   const waitingNote = result.waiting ? ` Changes for other mods (${plural(result.waiting, "file")}) wait for the next Deploy.` : "";
-  void vscode.window.showInformationMessage(`${only && !only.enabled ? "Undeployed" : "Deployed"}${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${conflictNote}${redmodNote}${waitingNote}${strayMsg}`, ...buttons).then((a) => {
+  void vscode.window.showInformationMessage(`${only && !only.enabled ? "Undeployed" : "Deployed"}${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${copyNote}${conflictNote}${redmodNote}${waitingNote}${strayMsg}`, ...buttons).then((a) => {
     if (a === "View" && report) void vscode.commands.executeCommand("markdown.showPreview", vscode.Uri.file(report)).then(undefined, () => vscode.window.showTextDocument(vscode.Uri.file(report!)));
     else if (a === "Show conflicts") void showConflicts();
     else if (a === "Take out...")
@@ -3049,12 +3050,17 @@ async function undoCommandWork(): Promise<void> {
     void vscode.window.showInformationMessage("Nothing is deployed.");
     return;
   }
-  const a = await vscode.window.showWarningMessage(`Remove all ${manifest.files.length} deployed files from the game folder? Your library is not touched.`, { modal: true }, "Undo deploy");
+  const back = manifest.files.filter((e) => e.backup).length + (manifest.keptBackups?.length ?? 0);
+  const a = await vscode.window.showWarningMessage(
+    `Remove ${plural(manifest.files.length, "deployed file")} from the game folder? Your mods stay in the library.`,
+    { modal: true, detail: back ? `${plural(back, "file")} that EDGEdeck had replaced or kept in the library ${back === 1 ? "goes" : "go"} back into the game, hand copies of mods included.` : undefined },
+    "Undo deploy",
+  );
   if (a !== "Undo deploy") return;
   const result = await withBridgeStopped(async () => undo(library!, gamePath));
-  log.appendLine(`Undo: ${result.removed} removed${result.skipped.length ? `, left alone because they changed: ${result.skipped.join(", ")}` : ""}`);
+  log.appendLine(`Undo: ${result.removed} removed, ${result.putBack} put back${result.skipped.length ? `, left alone because they changed: ${result.skipped.join(", ")}` : ""}`);
   refresh();
-  void vscode.window.showInformationMessage(`Undo: ${result.removed} files removed.${result.skipped.length ? ` ${result.skipped.length} changed files were left in place; see the log.` : ""}`);
+  void vscode.window.showInformationMessage(`Undo: ${plural(result.removed, "file")} removed${result.putBack ? `, ${result.putBack.toLocaleString()} put back` : ""}.${result.skipped.length ? ` ${result.skipped.length} changed files were left in place; see the log.` : ""}`);
 }
 
 /** Rename...: a new name in EDGEdeck for a mod and all its versions. Files and the game stay as they are. */

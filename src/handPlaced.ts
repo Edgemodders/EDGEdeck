@@ -87,6 +87,14 @@ export interface Stray {
   files: string[];
 }
 
+/**
+ * The versions whose folders are the mod's: the one in use while it is on, else every one. An app that
+ * only an older REDnode shipped, copied into the game since, is a thing of its own, not REDnode's.
+ */
+function claiming(fam: Family): Family["mods"] {
+  return fam.on ? fam.mods.filter((m) => m.enabled) : fam.mods;
+}
+
 /** Files a mod or framework writes while the game runs (logs, settings, databases): never strays. */
 const RuntimeData = /\.(log|sqlite3?|db|bak|tmp)$|(^|\/)logs?\//i;
 /** Files a loader loads: what an older copy left behind would still put in the game. */
@@ -107,7 +115,8 @@ export function ownFolder(rel: string): string | undefined {
 
 /**
  * Files in the game that EDGEdeck did not put there, by the mod they belong to:
- * - a mod with every version off: its own files, and anything else in its own folders;
+ * - a mod with every version off: its own files, and anything else in its own folders, while any of
+ *   it would still load;
  * - a mod that is on: files a loader would load in its own folders that EDGEdeck did not deploy,
  *   never its settings or logs; a folder of its own with nothing deployed in it counts whole, so
  *   taking it out never leaves half of it.
@@ -134,7 +143,7 @@ export function strays(lib: Library, manifest: Manifest | undefined, listings: F
   const folderFiles = new Map<string, Map<Family, Set<string>>>();
   const folderName = new Map<string, string>();
   for (const fam of all) {
-    for (const m of fam.mods) {
+    for (const m of claiming(fam)) {
       for (const rel of m.files) {
         const f = ownFolder(rel);
         if (!f) continue;
@@ -174,11 +183,15 @@ export function strays(lib: Library, manifest: Manifest | undefined, listings: F
     }
   }
   // Anything else in a family's own folders: for one that is on, what a loader would load; for one
-  // that is off, everything, but only while the mod itself is still in the game (a loadable file of
-  // its own is there), so the settings an undeployed mod left behind are not called a mod.
+  // that is off, everything, but only while something of it would still load (a file of its own, or
+  // an older one left there), so the settings an undeployed mod left behind are not called a mod.
   for (const { fam, folder } of folderOwner.values()) {
-    if (!fam.on && !stillIn.has(fam)) continue;
     const there = listings.under(folder);
+    if (!fam.on) {
+      const left = (rel: string) => Loadable.test(rel) && !RuntimeData.test(rel) && !ours.has(rel.toLowerCase()) && ownFolder(rel)?.toLowerCase() === folder.toLowerCase() && (owner.get(rel.toLowerCase())?.has(fam) ?? true);
+      if (there.some(left)) stillIn.add(fam);
+      else if (!stillIn.has(fam)) continue;
+    }
     const whole = !there.some((rel) => ours.has(rel.toLowerCase())) && there.some((rel) => Loadable.test(rel));
     for (const rel of there) {
       const k = rel.toLowerCase();
@@ -214,7 +227,7 @@ export function unknownInGame(lib: Library, gamePath: string, manifest: Manifest
     if (c) known.add(`${c}/${rel.slice(c.length + 1).split("/")[0]}`.toLowerCase());
   };
   for (const e of manifest?.files ?? []) mark(e.path);
-  for (const m of lib.mods) for (const rel of m.files) mark(rel);
+  for (const fam of families(lib)) for (const m of claiming(fam)) for (const rel of m.files) mark(rel);
   const out: Unknown[] = [];
   for (const c of Containers) {
     const abs = path.join(gamePath, ...c.split("/"));
@@ -252,6 +265,18 @@ function walk(abs: string, rel: string): string[] {
   return out;
 }
 
+/** Moves a file, also to another drive: there it is copied, then the original removed. */
+export function moveFile(from: string, to: string): void {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  try {
+    fs.renameSync(from, to);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
+    fs.copyFileSync(from, to);
+    fs.rmSync(from);
+  }
+}
+
 /** Where taken-out files go: one folder per time, so a second take-out never overwrites the first. */
 export function takenOutFolder(libraryRoot: string, now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -272,15 +297,7 @@ export function moveOutOfGame(gamePath: string, files: string[], dest: string): 
     const from = path.join(gamePath, ...rel.split("/"));
     const to = path.join(dest, ...rel.split("/"));
     try {
-      fs.mkdirSync(path.dirname(to), { recursive: true });
-      try {
-        fs.renameSync(from, to);
-      } catch (err) {
-        // Another drive: copy, then remove the game's copy.
-        if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
-        fs.copyFileSync(from, to);
-        fs.rmSync(from);
-      }
+      moveFile(from, to);
       moved++;
       for (let d = path.posix.dirname(rel); d !== "." && d !== ""; d = path.posix.dirname(d)) dirs.add(d);
     } catch {

@@ -293,12 +293,45 @@ assert.equal(r.modsInGame, 3);
   };
   const agent = [["red4ext/plugins/REDnode/apps/agent", 3]];
   assert.deepEqual([scan().mod?.files, scan().apps], [["red4ext/plugins/REDnode/host/old.js"], agent], "on: REDnode's old file; the app whole, by itself");
-  // Off and deployed: the backups come back into the game, and that is said.
-  rn.enabled = false;
-  core.saveMod(lib, rn);
-  core.deploy(lib, game);
-  assert.deepEqual([scan().mod?.on, scan().mod?.files], [false, ["REDnode.dll", "host/main.js", "host/old.js"].map((f) => `red4ext/plugins/REDnode/${f}`)], "off: the hand copy that came back");
-  assert.deepEqual(scan().apps, agent, "the app still by itself");
+  // An app only an older REDnode in the library has is still a thing of its own.
+  const rnOld = core.addMod(lib, [placed("red4ext/plugins/REDnode/REDnode.dll"), placed("red4ext/plugins/REDnode/apps/agent/mod.mjs")], { name: "REDnode test", source: { type: "folder" }, enabled: false });
+  assert.deepEqual([scan().mod?.files, scan().apps], [["red4ext/plugins/REDnode/host/old.js"], agent], "an older version's app");
+  core.removeMod(lib, rnOld);
+  // Off and deployed: the hand copies it had replaced stay in the library, so off is off. What is left
+  // in its folder and would still load is said. A file of the game's own goes back.
+  const turn = (m, on) => {
+    m.enabled = on;
+    core.saveMod(lib, m);
+    return core.deploy(lib, game);
+  };
+  const dll = "red4ext/plugins/REDnode/REDnode.dll";
+  const copy = (rel) => path.join(lib.root, "backup", ...rel.split("/"));
+  const gameOwn = "r6/config/inputUserMappings.xml";
+  write(g(gameOwn), "the game's");
+  const cfgMod = core.addMod(lib, [{ ...placed(gameOwn), kind: "config" }], { name: "Own keys", source: { type: "folder" } });
+  assert.equal(core.deploy(lib, game).backedUp, 1);
+  let off = turn(cfgMod, false);
+  assert.deepEqual([off.copiesKept, fs.readFileSync(g(gameOwn), "utf8")], [0, "the game's"], "a game file goes back");
+  off = turn(rn, false);
+  assert.deepEqual([off.removed, off.copiesKept, fs.existsSync(g(dll)), fs.readFileSync(copy(dll), "utf8")], [2, 2, false, "by hand"], "off: the hand copies stay in the library");
+  assert.deepEqual(core.readManifest(game).keptBackups?.length, 2);
+  assert.ok(fs.readFileSync(core.writeDeployReport(lib, game, off), "utf8").includes("the hand copy it had replaced stays in the library"));
+  assert.deepEqual([scan().mod?.on, scan().mod?.files, scan().apps], [false, ["red4ext/plugins/REDnode/host/old.js"], agent], "off: only the older file left there; the app by itself");
+  // On again: the same copies are its backups again. Off, a newer hand copy, on: neither copy is lost.
+  assert.equal(turn(rn, true).backedUp, 0);
+  assert.deepEqual([core.readManifest(game).keptBackups, core.readManifest(game).files.filter((e) => e.mod === rn.id && e.backup).length], [undefined, 2]);
+  turn(rn, false);
+  write(g(dll), "newer by hand");
+  assert.equal(turn(rn, true).backedUp, 1);
+  const older = fs.readdirSync(path.join(lib.root, "taken-out")).map((d) => path.join(lib.root, "taken-out", d, ...dll.split("/"))).filter((f) => fs.existsSync(f));
+  assert.deepEqual(older.map((f) => fs.readFileSync(f, "utf8")), ["by hand"], "the older copy moved aside, not overwritten");
+  // Undo deploy puts the game folder back as it was, with the mod off or on.
+  turn(rn, false);
+  const undone = core.undo(lib, game);
+  assert.equal(undone.putBack, 2);
+  assert.deepEqual([fs.readFileSync(g(dll), "utf8"), fs.readFileSync(g("red4ext/plugins/REDnode/host/main.js"), "utf8")], ["newer by hand", "by hand"]);
+  fs.rmSync(g(gameOwn));
+  core.removeMod(lib, cfgMod);
   core.removeMod(lib, rn);
   // No REDnode in the library: its folder and the app are two entries, no file in both.
   const both = core.unknownInGame(lib, game, core.readManifest(game)).filter((x) => /rednode/i.test(x.path));

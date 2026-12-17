@@ -6,6 +6,7 @@ import fs from "./fsx";
 import * as path from "node:path";
 import { sameBytes } from "./fileBytes";
 import { isGameFolder } from "./game";
+import { inModFolder, moveFile, takenOutFolder } from "./handPlaced";
 import { backupFolder, libraryFolder, sourcePath, type Library, type ModInfo } from "./library";
 
 export const ManifestName = "edgedeck.deployment.json";
@@ -37,6 +38,11 @@ export interface Manifest {
   files: ManifestEntry[];
   /** Folders EDGEdeck created, deepest first, removed on undo when empty. */
   dirs: string[];
+  /**
+   * Paths whose backup stayed in the library when the mod that replaced them left the game (a hand copy
+   * of a mod that is off now). Undo deploy puts them back; a later deploy of the path takes them over.
+   */
+  keptBackups?: string[];
 }
 
 export interface Conflict {
@@ -268,6 +274,8 @@ export interface DeployResult {
   removed: number;
   kept: number;
   backedUp: number;
+  /** Hand copies that stayed in the library's backup folder as the mod that replaced them left the game. */
+  copiesKept: number;
   method: "link" | "copy";
   skipped: string[];
   /** Every file this deploy put in, replaced or took out, for the report. */
@@ -308,8 +316,10 @@ export interface DeployChange {
   /** Mod id, or "edgedeck" for files EDGEdeck generates. */
   mod: string;
   kind: "added" | "replaced" | "removed";
-  /** added: a file of the game's was moved to the backup folder first. removed: that backup went back. */
+  /** added: a file already in the game was moved to the backup folder first. removed: that backup went back. */
   backup?: boolean;
+  /** removed: the file it had replaced, a hand copy in a mod folder, stayed in the library's backup folder. */
+  copyKept?: boolean;
 }
 
 /** Mods (not EDGEdeck's own files) a deploy put in or replaced files for. */
@@ -346,7 +356,8 @@ export function writeDeployReport(lib: Library, gamePath: string, result: Deploy
     `Method: ${result.method === "link" ? "hardlinks" : "copies"}`,
     `${result.linked} file${result.linked === 1 ? "" : "s"} put in or replaced for ${touched.length} mod${touched.length === 1 ? "" : "s"}, ${result.removed} removed, ${result.kept} already in place. ${result.modsInGame} mod${result.modsInGame === 1 ? "" : "s"} in the game now.`,
   ];
-  if (result.backedUp) lines.push(`${result.backedUp} file${result.backedUp === 1 ? "" : "s"} of the game's own moved to the backup folder to make room; Undo deploy puts ${result.backedUp === 1 ? "it" : "them"} back.`);
+  if (result.backedUp) lines.push(`${result.backedUp} file${result.backedUp === 1 ? "" : "s"} already in the game moved to the library's backup folder to make room; Undo deploy puts ${result.backedUp === 1 ? "it" : "them"} back.`);
+  if (result.copiesKept) lines.push(`${result.copiesKept} hand cop${result.copiesKept === 1 ? "y" : "ies"} the removed files had replaced stayed in the library's backup folder, out of the game; Undo deploy puts ${result.copiesKept === 1 ? "it" : "them"} back.`);
   if (!result.changes.length) lines.push("", "Nothing changed: everything was already in place.");
   const byMod = new Map<string, DeployChange[]>();
   for (const c of result.changes) byMod.set(c.mod, [...(byMod.get(c.mod) ?? []), c]);
@@ -355,7 +366,7 @@ export function writeDeployReport(lib: Library, gamePath: string, result: Deploy
   for (const [id, cs] of [...byMod].sort(([a], [b]) => Number(a === Generated) - Number(b === Generated) || name(a).localeCompare(name(b)))) {
     lines.push("", `## ${name(id)}`, "");
     for (const c of [...cs].sort((a, b) => a.kind.localeCompare(b.kind) || a.path.localeCompare(b.path))) {
-      const note = c.backup ? (c.kind === "removed" ? " (the game's own file put back)" : " (the game's own file backed up first)") : "";
+      const note = c.copyKept ? " (the hand copy it had replaced stays in the library)" : c.backup ? (c.kind === "removed" ? " (the file it had replaced put back)" : " (the file already there backed up first)") : "";
       lines.push(`- ${label[c.kind]}: \`${c.path}\`${note}`);
     }
   }
@@ -378,7 +389,16 @@ function backupPath(lib: Library, rel: string): string {
   return path.join(backupFolder(lib.root), ...rel.split("/"));
 }
 
-function removeDeployed(lib: Library, gamePath: string, manifest: Manifest, entry: ManifestEntry, force: boolean, skipped: string[]): boolean {
+/**
+ * Whether the file an entry replaced stays in the library when the entry leaves the game in a deploy:
+ * in the folders only mods use it is a hand copy of a mod, and putting it back would undo the off
+ * switch (the owner's choice, 2026-12-16). A game file, or the player's own modlist.txt, goes back.
+ */
+function keepsCopy(lib: Library, entry: ManifestEntry): boolean {
+  return !!entry.backup && entry.mod !== Generated && inModFolder(entry.path) && fs.existsSync(backupPath(lib, entry.path));
+}
+
+function removeDeployed(lib: Library, gamePath: string, entry: ManifestEntry, force: boolean, skipped: string[], putBack = true): boolean {
   const target = gameFile(gamePath, entry.path);
   const state = stillOurs(entry, lib.root, gamePath);
   if (state === "changed" && !force) {
@@ -386,12 +406,9 @@ function removeDeployed(lib: Library, gamePath: string, manifest: Manifest, entr
     return false;
   }
   fs.rmSync(target, { force: true });
-  if (entry.backup) {
+  if (entry.backup && putBack) {
     const b = backupPath(lib, entry.path);
-    if (fs.existsSync(b)) {
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.renameSync(b, target);
-    }
+    if (fs.existsSync(b)) moveFile(b, target);
   }
   return true;
 }
@@ -487,7 +504,7 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
   manifest.library = lib.root;
   // The method can change when the library moved; entries keep how they were put in until redone.
   manifest.method = p.method;
-  const result: DeployResult = { linked: 0, removed: 0, kept: 0, backedUp: 0, method: manifest.method, skipped: [], changes: [], modsInGame: 0, lost: lostFiles(p) };
+  const result: DeployResult = { linked: 0, removed: 0, kept: 0, backedUp: 0, copiesKept: 0, method: manifest.method, skipped: [], changes: [], modsInGame: 0, lost: lostFiles(p) };
   const entries = new Map(manifest.files.map((e) => [key(e.path), e]));
   const scope = only ? modDeployPaths(gamePath, p, only) : undefined;
   const inScope = (rel: string) => !scope || scope.has(key(rel));
@@ -508,8 +525,14 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
 
   const total = stale.length + add.length;
   let done = 0;
+  // Backups left in the library by an earlier deploy, by path.
+  const kept = new Map((manifest.keptBackups ?? []).map((p) => [key(p), p]));
+  // Where an older backup goes when the same path needs a new one: never overwritten.
+  const displaced = takenOutFolder(lib.root);
   const save = () => {
     manifest.files = [...entries.values()];
+    if (kept.size) manifest.keptBackups = [...kept.values()];
+    else delete manifest.keptBackups;
     manifest.time = new Date().toISOString();
     if (gameVersion) manifest.gameVersion = gameVersion;
     writeManifest(gamePath, manifest);
@@ -517,10 +540,15 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
 
   const takeOut = (entry: ManifestEntry) => {
     const decided = decisions.get(entry.path);
-    if (removeDeployed(lib, gamePath, manifest, entry, decided !== undefined, result.skipped)) {
+    const copyKept = keepsCopy(lib, entry);
+    if (removeDeployed(lib, gamePath, entry, decided !== undefined, result.skipped, !copyKept)) {
       entries.delete(key(entry.path));
       result.removed++;
-      result.changes.push({ path: entry.path, mod: entry.mod, kind: "removed", ...(entry.backup ? { backup: true } : {}) });
+      if (copyKept) {
+        kept.set(key(entry.path), entry.path);
+        result.copiesKept++;
+      }
+      result.changes.push({ path: entry.path, mod: entry.mod, kind: "removed", ...(copyKept ? { copyKept: true } : entry.backup ? { backup: true } : {}) });
     }
   };
 
@@ -541,10 +569,14 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
     } else if (fs.existsSync(target)) {
       // A file we never deployed is in the way: keep it safe, bring it back on undo.
       const b = backupPath(lib, d.rel);
-      fs.mkdirSync(path.dirname(b), { recursive: true });
-      fs.renameSync(target, b);
+      if (fs.existsSync(b)) moveFile(b, path.join(displaced, ...d.rel.split("/")));
+      moveFile(target, b);
+      kept.delete(key(d.rel));
       backup = true;
       result.backedUp++;
+    } else if (kept.delete(key(d.rel)) && fs.existsSync(backupPath(lib, d.rel))) {
+      // The mod is back on: the copy it replaced the first time is this entry's backup again.
+      backup = true;
     }
     ensureDir(gamePath, path.dirname(target), manifest);
     if (d.content !== undefined) {
@@ -601,17 +633,33 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
   return result;
 }
 
-/** Removes everything in the manifest, restores backups, deletes the folders EDGEdeck created. */
-export function undo(lib: Library, gamePath: string, force = false): { removed: number; skipped: string[] } {
+/**
+ * Removes everything in the manifest, restores backups (also the ones kept in the library when their
+ * mod went off), deletes the folders EDGEdeck created. `putBack` counts the files that went back.
+ */
+export function undo(lib: Library, gamePath: string, force = false): { removed: number; putBack: number; skipped: string[] } {
   const manifest = readManifest(gamePath);
-  if (!manifest) return { removed: 0, skipped: [] };
+  if (!manifest) return { removed: 0, putBack: 0, skipped: [] };
+  let putBack = 0;
   const skipped: string[] = [];
   let removed = 0;
   const remaining: ManifestEntry[] = [];
   for (const entry of manifest.files) {
-    if (removeDeployed(lib, gamePath, manifest, entry, force, skipped)) removed++;
-    else remaining.push(entry);
+    const had = !!entry.backup && fs.existsSync(backupPath(lib, entry.path));
+    if (removeDeployed(lib, gamePath, entry, force, skipped)) {
+      removed++;
+      if (had) putBack++;
+    } else remaining.push(entry);
   }
+  for (const rel of manifest.keptBackups ?? []) {
+    const b = backupPath(lib, rel);
+    const target = gameFile(gamePath, rel);
+    // A file put there since stays; the older copy then stays in the library.
+    if (!fs.existsSync(b) || fs.existsSync(target)) continue;
+    moveFile(b, target);
+    putBack++;
+  }
+  delete manifest.keptBackups;
   cleanDirs(gamePath, manifest);
   if (remaining.length) {
     manifest.files = remaining;
@@ -619,7 +667,7 @@ export function undo(lib: Library, gamePath: string, force = false): { removed: 
   } else {
     fs.rmSync(path.join(gamePath, ManifestName), { force: true });
   }
-  return { removed, skipped };
+  return { removed, putBack, skipped };
 }
 
 /** Per-mod status text for the list, in plain words. */

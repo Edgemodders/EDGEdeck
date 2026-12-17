@@ -132,9 +132,9 @@ Each row's first action button deploys or undeploys that mod alone, and leaves e
 
 It turns the mod on or off as part of it, so the next full Deploy agrees. It asks the same questions as Deploy, refuses while the game runs, and when another mod higher in the list wins some of its files, says so with **Let ... win**. The detail panel has the same button, and the Mods view's right-click menu has **Deploy this mod** and **Undeploy**. While the page shows another loadout than the active one, the button is not there: the game follows the active loadout.
 
-**Files that changed outside EDGEdeck.** When Steam verify, the game or another tool changed a file EDGEdeck deployed, the mod shows `changed in game folder` and the next deploy asks one question per file: keep the changed file, which imports it into the library, or put the mod's file back. A foreign file in the way of a deploy is moved to the library's backup folder first and comes back on undo.
+**Files that changed outside EDGEdeck.** When Steam verify, the game or another tool changed a file EDGEdeck deployed, the mod shows `changed in game folder` and the next deploy asks one question per file: keep the changed file, which imports it into the library, or put the mod's file back. A foreign file in the way of a deploy is moved to the library's backup folder first and comes back on undo. Since 0.37.1, a hand copy of a mod that a deploy replaced also stays in the library when you turn that mod off and deploy, so off means off; a file of the game's own goes back.
 
-**Undo deploy** removes every file in the manifest and nothing else, and puts the backups back.
+**Undo deploy** removes every file in the manifest and nothing else, and puts the backups back, hand copies included.
 
 **Vortex.** While Vortex manages the game folder, EDGEdeck refuses to deploy. Purge in Vortex (Mods, Purge) first; after that, both can coexist as long as only one of them has deployed.
 
