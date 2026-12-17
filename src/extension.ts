@@ -2962,7 +2962,7 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
     ? [result.linked ? `${plural(result.linked, "file")} for ${plural(touched, "mod")}` : "", result.removed ? `${plural(result.removed, "file")} removed${gone ? ` for ${plural(gone, "mod")}` : ""}` : ""].filter(Boolean).join(", ")
     : "nothing changed";
   const strayMsg = strayNote();
-  const copyNote = result.copiesKept ? ` The older ${plural(result.copiesKept, "file")} placed by hand stay${result.copiesKept === 1 ? "s" : ""} in the library, out of the game.` : "";
+  const copyNote = result.copiesKept ? ` The older ${result.copiesKept === 1 ? "file placed by hand stays" : `${plural(result.copiesKept, "file")} placed by hand stay`} in the library, out of the game.` : "";
   const buttons = [...(report ? ["View"] : []), ...(n ? ["Show conflicts"] : []), ...(strayMsg ? ["Take out..."] : [])];
   const waitingNote = result.waiting ? ` Changes for other mods (${plural(result.waiting, "file")}) wait for the next Deploy.` : "";
   void vscode.window.showInformationMessage(`${only && !only.enabled ? "Undeployed" : "Deployed"}${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${copyNote}${conflictNote}${redmodNote}${waitingNote}${strayMsg}`, ...buttons).then((a) => {
@@ -3052,7 +3052,7 @@ async function undoCommandWork(): Promise<void> {
   }
   const back = manifest.files.filter((e) => e.backup).length + (manifest.keptBackups?.length ?? 0);
   const a = await vscode.window.showWarningMessage(
-    `Remove ${plural(manifest.files.length, "deployed file")} from the game folder? Your mods stay in the library.`,
+    manifest.files.length || !back ? `Remove ${plural(manifest.files.length, "deployed file")} from the game folder? Your mods stay in the library.` : "No mod is in the game. Put back the files EDGEdeck had replaced?",
     { modal: true, detail: back ? `${plural(back, "file")} that EDGEdeck had replaced or kept in the library ${back === 1 ? "goes" : "go"} back into the game, hand copies of mods included.` : undefined },
     "Undo deploy",
   );

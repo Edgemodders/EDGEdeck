@@ -6,7 +6,7 @@ import fs from "./fsx";
 import * as path from "node:path";
 import { sameBytes } from "./fileBytes";
 import { isGameFolder } from "./game";
-import { inModFolder, moveFile, takenOutFolder } from "./handPlaced";
+import { inModFolder, moveFile, removeEmptied, takenOutFolder } from "./handPlaced";
 import { backupFolder, libraryFolder, sourcePath, type Library, type ModInfo } from "./library";
 
 export const ManifestName = "edgedeck.deployment.json";
@@ -602,6 +602,8 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
       yield;
     }
     if (stale.length) cleanDirs(gamePath, manifest);
+    // A folder a hand copy made is not among EDGEdeck's own: it goes too once its files are out.
+    if (result.copiesKept) removeEmptied(gamePath, result.changes.filter((c) => c.copyKept).map((c) => c.path));
 
     for (const d of add) {
       putIn(d);

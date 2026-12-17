@@ -290,22 +290,33 @@ export function takenOutFolder(libraryRoot: string, now = new Date()): string {
  * and the ones that would not (in use).
  */
 export function moveOutOfGame(gamePath: string, files: string[], dest: string): { moved: number; failed: string[] } {
-  let moved = 0;
+  const gone: string[] = [];
   const failed: string[] = [];
-  const dirs = new Set<string>();
   for (const rel of files) {
     const from = path.join(gamePath, ...rel.split("/"));
     const to = path.join(dest, ...rel.split("/"));
     try {
       moveFile(from, to);
-      moved++;
-      for (let d = path.posix.dirname(rel); d !== "." && d !== ""; d = path.posix.dirname(d)) dirs.add(d);
+      gone.push(rel);
     } catch {
       failed.push(rel);
     }
   }
+  removeEmptied(gamePath, gone);
+  return { moved: gone.length, failed };
+}
+
+/**
+ * Removes the folders that files taken out of the game left empty: a mod's own folders, never one that
+ * still holds something, nor the shared ones (`red4ext/plugins`, `archive/pc/mod`) themselves.
+ */
+export function removeEmptied(gamePath: string, files: string[]): void {
+  const dirs = new Set<string>();
+  for (const rel of files) {
+    const own = ownFolder(rel);
+    if (own) for (let d = path.posix.dirname(rel); d.length >= own.length; d = path.posix.dirname(d)) dirs.add(d);
+  }
   for (const d of [...dirs].sort((a, b) => b.length - a.length)) {
-    if (!inModFolder(d + "/")) continue;
     const abs = path.join(gamePath, ...d.split("/"));
     try {
       if (fs.readdirSync(abs).length === 0) fs.rmdirSync(abs);
@@ -313,5 +324,4 @@ export function moveOutOfGame(gamePath: string, files: string[], dest: string): 
       // A folder that will not go is not worth failing over.
     }
   }
-  return { moved, failed };
 }

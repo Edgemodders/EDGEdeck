@@ -330,6 +330,16 @@ assert.equal(r.modsInGame, 3);
   const undone = core.undo(lib, game);
   assert.equal(undone.putBack, 2);
   assert.deepEqual([fs.readFileSync(g(dll), "utf8"), fs.readFileSync(g("red4ext/plugins/REDnode/host/main.js"), "utf8")], ["newer by hand", "by hand"]);
+  // A hand copy with nothing else in its folder: the folder goes with it, and comes back on undo.
+  const tidy = core.addMod(lib, [placed("red4ext/plugins/Tidy/sub/Tidy.dll")], { name: "Tidy", source: { type: "folder" }, enabled: false });
+  write(g("red4ext/plugins/Tidy/sub/Tidy.dll"), "by hand");
+  turn(tidy, true);
+  turn(tidy, false);
+  assert.deepEqual([fs.existsSync(g("red4ext/plugins/Tidy")), fs.existsSync(g("red4ext/plugins"))], [false, true], "no empty folder left");
+  core.undo(lib, game);
+  assert.equal(fs.readFileSync(g("red4ext/plugins/Tidy/sub/Tidy.dll"), "utf8"), "by hand");
+  fs.rmSync(g("red4ext/plugins/Tidy"), { recursive: true });
+  core.removeMod(lib, tidy);
   fs.rmSync(g(gameOwn));
   core.removeMod(lib, cfgMod);
   core.removeMod(lib, rn);
