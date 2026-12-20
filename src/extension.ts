@@ -46,7 +46,7 @@ import { fetchUser, needsRefresh, OAuthTokens, refreshTokens, signInWithOAuth, t
 import { currentEdgemodsHandler, currentNxmHandler, describeHandler, edgemodsCommand, EdgemodsScheme, forwarderCommand, linkFromQuery, nxmFromQuery, nxmReadError, parseNxm, readForwarder, registerEdgemodsHandler, registerNxmHandler, unregisterEdgemodsHandler, unregisterNxmHandler, UriAuthority, type LinkTarget } from "./nxm";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
 import { addToProject, classifyProject, findProjectFile, hasPackedFiles, installProject, projectMod, projectName, sameNameMod, syncProjects, type BesideHow, type InstallProjectResult } from "./project";
-import { importFromVortex, importVortexChoices, listVortexMods, readVortexChoices, readVortexNames, vortexDisplayName, vortexStagingCandidates, vortexStateDir, type VortexChoices } from "./vortex";
+import { countVortexMods, importFromVortex, importVortexChoices, listVortexMods,readVortexChoices, readVortexNames, vortexDisplayName, vortexStagingCandidates, vortexStateDir, type VortexChoices } from "./vortex";
 
 let library: Library | undefined;
 let view: ModsView;
@@ -528,6 +528,9 @@ async function run(fn: () => Promise<void> | void): Promise<void> {
   }
 }
 
+/** The latest Vortex count started: an older one finishing late is dropped. */
+let vortexCount = 0;
+
 function reload(): void {
   forgetSizes();
   const configured = vscode.workspace.getConfiguration("edgedeck").get<string>("gamePath", "");
@@ -549,12 +552,20 @@ function reload(): void {
   }
   bridgeExe = findBridge(settings().bridgePath, extensionRoot) ?? installedBridge(storageDir) ?? "";
   reloadRequirements();
-  try {
-    state.vortexMods = listVortexMods(gamePath, settings().vortexStaging || undefined).length;
-  } catch (err) {
-    state.vortexMods = 0;
-    log.appendLine(`Vortex staging folder not readable: ${String(err)}`);
-  }
+  // Counted in the background: the Set up step follows when the number is in, the window never waits.
+  const counting = ++vortexCount;
+  void countVortexMods(gamePath, settings().vortexStaging || undefined).then(
+    (n) => {
+      if (counting !== vortexCount || n === state.vortexMods) return;
+      state.vortexMods = n;
+      void run(() => refreshSetup());
+    },
+    (err) => {
+      if (counting !== vortexCount) return;
+      state.vortexMods = 0;
+      log.appendLine(`Vortex staging folder not readable: ${String(err)}`);
+    },
+  );
   void run(() => refreshSetup(true));
   void gameVersion(gamePath).then((v) => {
     state.version = v;

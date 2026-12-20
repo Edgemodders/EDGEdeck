@@ -1905,6 +1905,16 @@ console.log("undo: ok");
   assert.equal(named[0].name, "Codeware");
   assert.equal(named[0].modId, 7780);
   assert.ok(core.vortexStagingCandidates(fakeGame, staging)[0] === staging, "the user's folder is tried first");
+  // The count for the Set up step, without counting files: the same mods as the full listing. Not
+  // mods: empty folders, a collection's lone collection.json, Vortex's own "__" folders.
+  fs.mkdirSync(path.join(staging, "Empty-1-1-0-1"), { recursive: true });
+  fs.mkdirSync(path.join(staging, "Hollow-2-1-0-1", "a", "b"), { recursive: true });
+  write(path.join(staging, "My Collection", "collection.json"), "{}");
+  write(path.join(staging, "__vortex_staging_folder"), "x");
+  write(path.join(staging, "__delete_if_empty", "x.txt"), "x");
+  write(path.join(staging, "Deep-3-1-0-1", "a", "b", "c", "file.reds"), "x");
+  assert.deepEqual([await core.countVortexMods(fakeGame, staging), core.listVortexMods(fakeGame, staging).length], [2, 2], "the count agrees with the listing");
+  fs.rmSync(path.join(staging, "Deep-3-1-0-1"), { recursive: true });
   fs.writeFileSync(path.join(fakeGame, "vortex.deployment.json"), JSON.stringify({ stagingPath: staging, files: [{ source: "Codeware-7780-1-20-5-1777845006" }] }));
   assert.equal(core.findVortexStaging(fakeGame), staging, "the manifest's stagingPath is found without a setting");
   assert.equal(core.listVortexMods(fakeGame)[0].deployed, true);

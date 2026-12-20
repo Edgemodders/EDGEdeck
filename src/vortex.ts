@@ -127,6 +127,37 @@ export function parseVortexFolder(folder: string): { name: string; modId: number
  * Lists Vortex's mods for this game. `gamePath` is used to read which ones are deployed and to find
  * the staging folder; `staging` overrides the search (a folder the user named).
  */
+/** True when a folder holds a file anywhere inside: stops at the first one. */
+async function hasFile(dir: string): Promise<boolean> {
+  for (const e of await fs.promises.readdir(dir, { withFileTypes: true })) {
+    if (!e.isDirectory() || (await hasFile(path.join(dir, e.name)))) return true;
+  }
+  return false;
+}
+
+/**
+ * How many mods listVortexMods would list, without counting their files, and off the extension host's
+ * thread (the reads run in Node's pool): run on every reload for the Set up step. Counting every file of
+ * a large Vortex folder there blocked the whole extension host for 20 to 25 s (EDGEkit's session,
+ * 2026-12-19: 19,320 files in 15,130 folders); the owner's 1,473 mods took 13 s that way.
+ */
+export async function countVortexMods(gamePath: string, staging?: string): Promise<number> {
+  const dir = findVortexStaging(gamePath, staging);
+  if (!dir) return 0;
+  const folders = (await fs.promises.readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith("__")).map((e) => path.join(dir, e.name));
+  const isMod = async (folder: string): Promise<boolean> => {
+    const inside = await fs.promises.readdir(folder, { withFileTypes: true });
+    // A collection's folder holding only its collection.json is not a mod (as in listVortexMods).
+    if (inside.length === 1 && inside[0].isFile() && inside[0].name === "collection.json") return false;
+    for (const e of inside) if (!e.isDirectory() || (await hasFile(path.join(folder, e.name)))) return true;
+    return false;
+  };
+  let n = 0;
+  // A few folders at a time: enough to keep the disk busy, few enough to leave Node's pool to others.
+  for (let i = 0; i < folders.length; i += 8) n += (await Promise.all(folders.slice(i, i + 8).map(isMod))).filter(Boolean).length;
+  return n;
+}
+
 export function listVortexMods(gamePath: string, staging?: string): VortexMod[] {
   const dir = findVortexStaging(gamePath, staging);
   if (!dir) return [];
