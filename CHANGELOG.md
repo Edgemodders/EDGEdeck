@@ -22,6 +22,8 @@ How to keep it:
 - Turning a mod off and deploying no longer brings back a hand copy of it that EDGEdeck had replaced: the copy stays in the library's `backup` folder and the message says so. Only in the folders mods use; a file of the game's own still goes back, and **Undo deploy** still puts everything back
 - EDGEdeck's MCP server and command line (`@edgemodders/edgedeck-mcp` on npm), started without `--library`, use the library set in the extension's **Library path** setting in VS Code, so an assistant sees a library you moved; the same for the game folder without `--game` (https://github.com/Edgemodders/EDGEdeck/issues/20)
 - **Get the frameworks** offers the official release in place of a framework build of your own (on, with no version, not from Nexus): ticked, it goes in under the framework's real name with its version, on where your build was, and your build is kept, off, so update checks can follow the framework again
+- **Connect an Assistant (MCP)...** is in the Mods view's `...` menu as well as the Command Palette, with that name, as in every EDGE tool with an MCP server
+- The EDGEdeck page's buttons answer as in the other EDGE tools: a faint yellow fill when pointed at, and a short flash when pressed
 - Deploy shows its progress notification as soon as you click, saying what it is doing (looking for changed files, stopping REDbridge, the file count, preparing REDmod mods), and the file count moves while it works; before, nothing showed for some seconds on a large library
 
 **Fixed**

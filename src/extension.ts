@@ -757,7 +757,7 @@ function registerMcp(): vscode.Disposable[] {
   ];
 }
 
-/** "EDGEdeck: Connect an assistant (MCP)...": the one line Claude Code needs, or a JSON entry for other clients. */
+/** "EDGEdeck: Connect an Assistant (MCP)..." (also in the Mods view's "..." menu, as in every EDGE tool with an MCP server): the one line Claude Code needs, or a JSON entry for other clients. */
 async function mcpSetupCommand(): Promise<void> {
   const args = mcpArgs();
   const q = (s: string) => `"${s}"`;
@@ -770,7 +770,7 @@ async function mcpSetupCommand(): Promise<void> {
       { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server entry for a client's MCP settings file.", action: "json" },
       { label: "$(file) Reveal the server file", description: "dist/mcp.js", detail: "Any MCP client can run it with Node: node mcp.js --library <folder> --game <folder>.", action: "reveal" },
     ],
-    { title: "EDGEdeck: Connect an assistant (MCP)", placeHolder: inVsCode },
+    { title: "EDGEdeck: Connect an Assistant (MCP)", placeHolder: inVsCode },
   );
   if (!picked) return;
   if (picked.action === "claude") {

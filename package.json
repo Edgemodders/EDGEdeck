@@ -373,7 +373,7 @@
       },
       {
         "command": "edgedeck.mcpSetup",
-        "title": "Connect an assistant (MCP)...",
+        "title": "Connect an Assistant (MCP)...",
         "category": "EDGEdeck"
       },
       {
@@ -551,6 +551,11 @@
           "command": "edgedeck.pickGame",
           "when": "view == edgedeck.mods",
           "group": "2_folders@3"
+        },
+        {
+          "command": "edgedeck.mcpSetup",
+          "when": "view == edgedeck.mods",
+          "group": "4_assistant@0"
         },
         {
           "command": "edgedeck.loadLoadout",

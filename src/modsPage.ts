@@ -4,6 +4,9 @@
 
 import * as vscode from "vscode";
 import { columnShown, kindTags, nextSort, PageColumns, SortFirstDesc, type ColumnChoices } from "./pageColumns";
+// EDGEfx's button states, shared by the EDGE tools (owner, 2026-12-19): a copy of EDGEfx's
+// media/buttons.css. Copy it again from there; never edit it here.
+import buttonStates from "./buttons.css";
 
 export interface PageRow {
   id: string;
@@ -455,6 +458,7 @@ tr.projrow td.chk { box-shadow: inset 2px 0 0 var(--cyan); }
 .colmenu label { display: flex; align-items: center; gap: 8px; padding: 4px 12px; cursor: pointer; white-space: nowrap; } .colmenu label:hover { color: var(--yellow); }
 .colmenu .colnote { padding: 6px 12px 2px; color: var(--dim); font-size: 11px; border-top: 1px solid var(--line); margin-top: 4px; }
 ${PageColumns.map((c) => `table.hide-${c.id} .col-${c.id} { display: none; }`).join("\n")}
+${buttonStates}
 </style></head><body>
 <div class="top">
   <h1>EDGE<span>deck</span><small>${esc(d.game)}</small></h1>
@@ -524,6 +528,14 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
   <span>${d.bridge ? `<span class="okdot"></span>${esc(d.bridge)}${d.bridgeUpdate ? ` · <a data-msg='${msg({ action: "getBridge" })}' title="Download it into EDGEdeck's folder; the old one is removed">${esc(d.bridgeUpdate)} available</a>` : ""}` : `No REDbridge: <a data-msg='${msg({ action: "getBridge" })}'>Get REDbridge</a> for conflicts inside archives`}</span>
 </div>
 <script nonce="${nonce}">
+  // buttons.css's flash on each click, a script's too; heard in the capture phase, since some of the
+  // page's buttons stop their clicks.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    b.classList.add('hit');
+    setTimeout(() => b.classList.remove('hit'), 100);
+  }, true);
   const vscode = acquireVsCodeApi();
   const state = Object.assign({ q: "", facet: "all", sort: null, widths: null }, vscode.getState() || {});
   // A filter whose chip is gone (its last mod solved or updated) would leave an empty table with no chip lit.

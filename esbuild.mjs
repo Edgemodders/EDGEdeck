@@ -9,7 +9,8 @@ import * as path from "node:path";
 const watch = process.argv.includes("--watch");
 
 // original-fs is Electron's own (src/fsx.ts): required at run time, where it exists.
-const common = { bundle: true, platform: "node", format: "cjs", target: "node18", sourcemap: true, logLevel: "info", external: ["original-fs"] };
+// A .css file is bundled as its text: src/buttons.css, EDGEfx's button states, goes into the page as it is.
+const common = { bundle: true, platform: "node", format: "cjs", target: "node18", sourcemap: true, logLevel: "info", external: ["original-fs"], loader: { ".css": "text" } };
 const extension = { ...common, entryPoints: ["src/extension.ts"], outfile: "dist/extension.js", external: ["vscode", "original-fs"] };
 const core = { ...common, entryPoints: ["src/core.ts"], outfile: "dist/core.js" };
 const uiTest = { ...common, entryPoints: ["src/uiTest.ts"], outfile: "dist/uiTest.js", external: ["vscode", "original-fs"] };

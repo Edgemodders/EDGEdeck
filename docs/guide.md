@@ -247,7 +247,7 @@ edgedeck mcp                     serve the same verbs as MCP tools over stdio
 **An assistant can do all of this for you.** EDGEdeck is an MCP server too, with the same verbs as tools: list and inspect mods, add, turn on or off, reorder, remove, show what a deploy would do, deploy, undo, conflicts, loadouts and Vortex import. Ask "which of my mods are off?" or "deploy my mods and tell me what changed".
 
 - **Agents inside VS Code** (1.101 and later) see EDGEdeck's tools as soon as the extension is installed. Nothing to set up.
-- **Claude Code**: run **EDGEdeck: Connect an assistant (MCP)...** from the command palette, pick "Copy the Claude Code command" and paste it in a terminal once. It is a `claude mcp add` line pointing at EDGEdeck's server with your library and game folders.
+- **Claude Code**: run **EDGEdeck: Connect an Assistant (MCP)...** from the command palette (or the Mods view's `...` menu), pick "Copy the Claude Code command" and paste it in a terminal once. It is a `claude mcp add` line pointing at EDGEdeck's server with your library and game folders.
 - **Other MCP clients**: the same command copies a JSON entry, or point the client at `node <extension folder>/dist/mcp.js --library <folder> --game <folder>`.
 
 The tools that write to the game folder or delete, deploy, undo and remove, are marked so the assistant asks you before every call; Claude Code asks even in auto mode. Changes an assistant makes show up in the Mods view by themselves.
