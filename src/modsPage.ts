@@ -466,9 +466,10 @@ ${buttonStates}
   <button data-msg='${msg({ action: "add" })}'>+ Add mod</button>
   <button data-msg='${msg({ action: d.signedIn ? "updates" : "signIn" })}' title="${d.signedIn ? "Ask Nexus for newer files" : "Sign in to Nexus Mods"}">${d.signedIn ? "Check updates" : "Nexus sign in"}</button>
   ${(() => {
-    // The script keeps this in step with the search and the filter: it updates the rows they leave showing.
-    const n = d.rows.filter((r) => r.update).length;
-    return `<button id="updall" ${n ? "" : "disabled"} title="${n ? `Download the newest file of the ${n === 1 ? "mod" : `${n} mods`} with an update waiting, each in its mod's place` : "No updates waiting; Check updates asks Nexus"}">Update all${n ? ` <b>${n}</b>` : ""}</button>`;
+    // The mods that are on with an update waiting; the script keeps this in step with the search and
+    // the filter, and with either it updates exactly the rows they leave showing, off ones included.
+    const n = d.rows.filter((r) => r.update && r.enabled).length;
+    return `<button id="updall" ${n ? "" : "disabled"} title="${n ? `Download the newest file of the ${n === 1 ? "mod that is on" : `${n} mods that are on`} with an update waiting, each in its mod's place` : "No mod that is on has an update waiting"}">Update all${n ? ` <b>${n}</b>` : ""}</button>`;
   })()}
   <button data-msg='${msg({ action: "conflicts" })}'>Conflicts${d.rows.some((r) => r.conflicts) ? ` <b>${d.rows.filter((r) => r.conflicts).length}</b>` : ""}</button>
   ${d.lastDeploy ? `<button data-msg='${msg({ action: "undo" })}' title="Remove every deployed file and put backups back">Undo deploy</button>` : ""}
@@ -609,20 +610,20 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
       upd.disabled = !n;
       upd.innerHTML = (filtering ? "Update shown" : "Update all") + (n ? " <b>" + n + "</b>" : "");
       upd.title = n
-        ? "Download the newest file of the " + (n === 1 ? "mod" : n + " mods") + (filtering ? " shown" : "") + " with an update waiting, each in its mod's place"
-        : filtering ? "None of the mods shown has an update waiting" : "No updates waiting; Check updates asks Nexus";
+        ? "Download the newest file of the " + (n === 1 ? "mod" : n + " mods") + (filtering ? " shown" : n === 1 ? " that is on" : " that are on") + " with an update waiting, each in its mod's place"
+        : filtering ? "None of the mods shown has an update waiting" : "No mod that is on has an update waiting";
     }
     vscode.setState(state);
   }
-  // The rows Update all acts on: those the search and the filter leave showing that have an update.
+  // The rows Update all acts on: with a search or a filter, those it leaves showing that have an
+  // update; without, those that are on (an update of a mod that is off changes nothing in the game).
   function toUpdate() {
-    return rows.filter((r) => r.dataset.match && r.dataset.facets.split(" ").includes("update")).map((r) => r.dataset.id);
+    const filtering = !!state.q.trim() || state.facet !== "all";
+    return rows.filter((r) => { const f = r.dataset.facets.split(" "); return f.includes("update") && (filtering ? r.dataset.match : f.includes("on")); }).map((r) => r.dataset.id);
   }
   const updall = document.getElementById("updall");
-  if (updall) updall.addEventListener("click", () => {
-    const filtering = !!state.q.trim() || state.facet !== "all";
-    post(filtering ? { action: "updateAll", ids: toUpdate() } : { action: "updateAll" });
-  });
+  // Always the rows the button counted: the page may show another loadout than the active one.
+  if (updall) updall.addEventListener("click", () => post({ action: "updateAll", ids: toUpdate() }));
   if (q) { q.value = state.q; q.addEventListener("input", () => { state.q = q.value; apply(); }); }
   for (const c of document.querySelectorAll(".chip[data-facet]")) c.addEventListener("click", () => { state.facet = c.dataset.facet; apply(); });
   // The chips are the headings' largest-first and newest-first sorts; a lit chip's click goes back to load order.

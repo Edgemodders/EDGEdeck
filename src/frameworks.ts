@@ -30,7 +30,9 @@ export function checkFrameworks(lib: Library, game: string | undefined, manifest
     deployed,
     changed: !!game && !!deployed && game !== deployed,
     frameworks: fams.map((f) => f.active),
-    updates: fams.filter((f) => f.update).map((f) => ({ mod: f.active, version: f.update!.version })),
+    // Frameworks that are on: a Nexus download kept off beside a build of the player's own has
+    // nothing to update in the game (the owner's report, 2026-12-20).
+    updates: fams.filter((f) => f.update && f.on).map((f) => ({ mod: f.active, version: f.update!.version })),
     unchecked: fams.filter((f) => !f.nexusId || !f.mods.some((m) => m.nexus?.checked)).map((f) => f.active),
   };
 }
@@ -41,7 +43,7 @@ export function frameworkSummary(c: FrameworkCheck): string {
   const ups = c.updates.length ? `${c.updates.length} update${c.updates.length === 1 ? "" : "s"}` : "";
   if (c.changed) {
     const allUnchecked = c.unchecked.length === c.frameworks.length;
-    return `game updated to ${c.game}${ups ? ` · ${ups}` : allUnchecked ? "" : " · no newer files on Nexus"}`;
+    return `game updated to ${c.game}${ups ? ` · ${ups}` : allUnchecked ? "" : " · no newer files for the frameworks that are on"}`;
   }
   return ups ? `game ${c.game} · ${ups}` : `game ${c.game}`;
 }

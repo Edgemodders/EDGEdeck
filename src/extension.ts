@@ -3326,7 +3326,7 @@ async function gameChanged(version: string | undefined): Promise<void> {
   await checkUpdatesCommand(true, check.frameworks);
   const after = frameworkCheck();
   if (!after?.updates.length) {
-    void vscode.window.showInformationMessage(`The game updated to ${version} since the last deploy. No framework has a newer file on Nexus yet.`);
+    void vscode.window.showInformationMessage(`The game updated to ${version} since the last deploy. No framework that is on has a newer file on Nexus yet.`);
     return;
   }
   const names = after.updates.map((u) => `${u.mod.name} ${u.version}`).join(", ");
@@ -3407,13 +3407,20 @@ async function checkUpdatesCommandWork(quiet: boolean, only?: ModInfo[]): Promis
     void vscode.window.showInformationMessage(`${split.length === 1 ? `${split[0]} is` : `${split.join(", ")} are`} now ${split.length === 1 ? "a mod" : "mods"} of ${split.length === 1 ? "its" : "their"} own. An earlier EDGEdeck took ${split.length === 1 ? "it" : "them"} for a version of another file from the same Nexus page. Check which ones you want on.`);
   }
   // Counted per mod as the table shows it, not per library entry: an older version kept off beside
-  // the newest is not an update waiting.
+  // the newest is not an update waiting. A check of every mod, or a quiet one, counts mods that are on;
+  // one that is off would change nothing in the game (the owner's report, 2026-12-20), so it is only
+  // mentioned, and the page shows it. Mods the player asked about (a row's or a page group's check)
+  // are said as they are, on or off, and the notice's Update all updates exactly those.
+  const named = !!only && !quiet;
   const checked = new Set(mods.map((m) => familyKey(m)));
   const checkedFams = families(library).filter((f) => checked.has(f.key));
-  const waiting = checkedFams.filter((f) => f.update);
+  const waitingAll = checkedFams.filter((f) => f.update);
+  const waiting = named ? waitingAll : waitingAll.filter((f) => f.on);
+  const offWaiting = waitingAll.length - waiting.length;
   updates = waiting.length;
   const rate = client.rate ? ` (${client.rate.dailyRemaining} Nexus requests left today)` : "";
-  log.appendLine(`Nexus: ${checkedFams.length} mods checked, ${updates} updates${updates ? ` (${waiting.map((f) => `${f.name} ${f.update!.version}`).join(", ")})` : ""}, ${failed} failed${rate}`);
+  log.appendLine(`Nexus: ${checkedFams.length} mods checked, ${waitingAll.length} updates${waitingAll.length ? ` (${waitingAll.map((f) => `${f.name} ${f.update!.version}${f.on ? "" : ", off"}`).join(", ")})` : ""}, ${failed} failed${rate}`);
+  const offNote = offWaiting ? ` ${offWaiting === 1 ? "1 mod that is off has one too" : `${offWaiting} mods that are off have one too`}; the page's Update available filter shows ${offWaiting === 1 ? "it" : "them"}.` : "";
   if (mods.length === 1 && !quiet) {
     // One mod, from its row: say what Nexus has for it, and offer the update.
     const mod = mods[0];
@@ -3424,10 +3431,15 @@ async function checkUpdatesCommandWork(quiet: boolean, only?: ModInfo[]): Promis
   } else if (updates) {
     const names = waiting.map((f) => `${f.name} ${f.update!.version}`);
     void vscode.window
-      .showInformationMessage(`${updates === 1 ? "1 mod has" : `${updates} mods have`} a newer file on Nexus: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}. The page's Update available filter shows them.`, "Update all")
-      .then((a) => a && run(() => updateAllCommand()));
+      .showInformationMessage(`${named ? (updates === 1 ? "1 of them has" : `${updates} of them have`) : updates === 1 ? "1 mod that is on has" : `${updates} mods that are on have`} a newer file on Nexus: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${names.length - 5} more` : ""}.${offNote || " The page's Update available filter shows them."}`, "Update all")
+      .then((a) => a && run(() => updateAllCommand(named ? waiting.flatMap((f) => f.mods.map((m) => m.id)) : undefined)));
   } else if (!quiet) {
-    void vscode.window.showInformationMessage(`All ${checkedFams.length} Nexus mods are up to date.${failed ? ` ${failed} could not be checked, see the log.` : ""}`);
+    const onChecked = checkedFams.filter((f) => f.on).length;
+    void vscode.window.showInformationMessage(
+      offWaiting
+        ? `${onChecked === 1 ? "The 1 mod that is on is" : `All ${onChecked} mods that are on are`} up to date.${offNote}${failed ? ` ${failed} could not be checked, see the log.` : ""}`
+        : `All ${checkedFams.length} Nexus mods are up to date.${failed ? ` ${failed} could not be checked, see the log.` : ""}`,
+    );
   }
 }
 
@@ -3986,24 +3998,37 @@ async function premiumPages(files: { modId: number; fileId: number }[]): Promise
   );
 }
 
-/** The families with a newer version waiting on Nexus, as the last update check found. */
-function familiesWithUpdates(): Family[] {
-  return library ? families(library).filter((f) => f.update && f.nexusId) : [];
+/**
+ * The families with a newer version waiting on Nexus, as the last update check found: those that are
+ * on, unless `withOff`. Updating a mod that is off and then deploying changes nothing in the game, so
+ * nothing offers that in one go (the owner's report, 2026-12-20); the page shows those mods' updates,
+ * and each can be updated from its own row.
+ */
+function familiesWithUpdates(withOff = false): Family[] {
+  return library ? families(library).filter((f) => f.update && f.nexusId && (withOff || f.on)) : [];
 }
 
 /** updateAllCommand, one at a time (`single`): a second start while it runs gets a short notice instead. */
 const updateAllCommand = single("updateAll", "Update all is already under way.", updateAllCommandWork);
 
 /**
- * "Update all": every mod with an update waiting, after one question, with one summary. From the
- * page, `ids` are the rows its search and filter leave showing, and only those are updated.
+ * "Update all": every mod that is on with an update waiting, after one question, with one summary.
+ * From the page, `ids` are the rows its search and filter leave showing, and exactly those are
+ * updated, off ones included: the player picked them.
  */
 async function updateAllCommandWork(ids?: string[]): Promise<void> {
   if (!library) return;
   const shown = ids && new Set(ids);
-  const fams = familiesWithUpdates().filter((f) => !shown || f.mods.some((m) => shown.has(m.id)));
+  const fams = familiesWithUpdates(!!shown).filter((f) => !shown || f.mods.some((m) => shown.has(m.id)));
   if (!fams.length) {
-    void vscode.window.showInformationMessage(shown ? "None of the mods shown has an update waiting." : "No updates are waiting. Check updates asks Nexus for newer files.");
+    const off = shown ? 0 : familiesWithUpdates(true).length;
+    void vscode.window.showInformationMessage(
+      shown
+        ? "None of the mods shown has an update waiting."
+        : off
+          ? `No mod that is on has an update waiting. ${off === 1 ? "1 mod that is off has one" : `${off} mods that are off have one`}: the page's Update available filter shows ${off === 1 ? "it" : "them"}, and each row's Update button gets it.`
+          : "No updates are waiting. Check updates asks Nexus for newer files.",
+    );
     return;
   }
   const list = fams.map((f) => `${f.name} ${f.active.version || "?"} to ${f.update!.version}`);

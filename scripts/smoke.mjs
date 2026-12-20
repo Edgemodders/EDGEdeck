@@ -1727,6 +1727,11 @@ console.log("undo: ok");
   assert.match(core.frameworkDetail(changed).at(-1), /Cyber Engine Tweaks/);
   const first = core.checkFrameworks(fwLib, "2.31", undefined);
   assert.equal(first.changed, false);
+  // A framework that is off (a Nexus download kept off beside a build of the player's own) has nothing
+  // to update in the game: not counted.
+  fwLib.mods[0].enabled = false;
+  assert.deepEqual([core.checkFrameworks(fwLib, "2.3", { gameVersion: "2.3" }).updates.length, core.frameworkSummary(core.checkFrameworks(fwLib, "2.3", { gameVersion: "2.3" }))], [0, "game 2.3"], "an off framework's update is not offered");
+  fwLib.mods[0].enabled = true;
   assert.equal(core.frameworkSummary(core.checkFrameworks(fwLib, undefined, undefined)), "");
   core.deploy(lib, game, new Map(), undefined, "2.3");
   assert.equal(core.readManifest(game).gameVersion, "2.3");
