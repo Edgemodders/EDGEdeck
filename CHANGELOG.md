@@ -31,6 +31,7 @@ How to keep it:
 - `edgedeck add` on the command line (and `edgedeck_add` for assistants) reads the version from the file or folder name, as the extension does (`REDnode-0.98.1` is version 0.98.1); before, a mod added there had no version unless it was a REDnode package
 - A deploy stopped partway (a file in use) now records the files it already put in, so Undo deploy and the next deploy take them out instead of treating them as files placed by hand
 - A deploy of thousands of files is faster
+- A Vortex mods folder set in **Vortex staging path** is used even while it is empty; before, EDGEdeck fell back to Vortex's usual folders
 - VS Code no longer stalls for many seconds while EDGEdeck starts with a large Vortex mods folder: the number of Vortex mods for **Import from Vortex** is counted in the background, without counting every file (13 s held the window on a PC with 1,473 Vortex mods, and other extensions waited)
 - A file in the game that is in the way of a deploy is moved aside also when the library is on another drive; before, that deploy stopped with an error. A second file in the way at the same path no longer overwrites the first one's backup
 

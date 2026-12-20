@@ -380,7 +380,7 @@ body { font-family: var(--vscode-font-family); font-size: 13px; color: var(--fg)
 h1 { font-size: 20px; margin: 0; letter-spacing: .02em; text-transform: uppercase; } h1 span { color: var(--yellow); } h1 small { font-size: 12px; color: var(--dim); text-transform: none; letter-spacing: 0; margin-left: 10px; }
 .spacer { flex: 1; }
 button { font: inherit; font-size: 12px; background: transparent; color: var(--fg); border: 1px solid var(--line); padding: 5px 12px; cursor: pointer; white-space: nowrap; }
-button:hover { border-color: var(--yellow); color: var(--yellow); }
+button:hover:not(:disabled) { border-color: var(--yellow); color: var(--yellow); }
 button.deploy { background: var(--yellow); color: var(--ink); border-color: var(--yellow); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 button.deploy:hover { background: transparent; color: var(--yellow); }
 button.deploy.idle { background: transparent; color: var(--dim); border-color: var(--line); font-weight: 500; }

@@ -67,6 +67,15 @@ export function vortexStagingCandidates(gamePath?: string, setting?: string): st
 
 /** The first candidate that exists and holds at least one mod folder. */
 export function findVortexStaging(gamePath?: string, setting?: string): string | undefined {
+  // A folder the player named is theirs to name, even while it holds no mod yet; only a name that is
+  // not a folder falls through to the others.
+  if (setting) {
+    try {
+      if (fs.statSync(setting).isDirectory()) return setting;
+    } catch {
+      // Not there.
+    }
+  }
   for (const dir of vortexStagingCandidates(gamePath, setting)) {
     try {
       if (fs.readdirSync(dir, { withFileTypes: true }).some((e) => e.isDirectory() && !e.name.startsWith("__"))) return dir;
