@@ -11,6 +11,7 @@ import { modFolder, type Library, type ModInfo } from "./library";
 import { childName, type PageGroup } from "./pageGroups";
 import { sectionsOf } from "./sections";
 import { formatBytes, modSize } from "./sizes";
+import { filterMod } from "./viewFilter";
 
 /** One thing EDGEdeck needs or can use that is not in place yet; the row is a button for it. */
 export interface SetupStep {
@@ -46,9 +47,10 @@ export type ModNode =
   | { type: "setup"; step: SetupStep }
   /** A Nexus page with two or more of its files in the library, over a row per file. */
   | { type: "page"; group: PageGroup }
-  /** `label`: a file's name under its page group. */
-  | { type: "mod"; mod: ModInfo; label?: string }
-  | { type: "folder"; mod: ModInfo; label: string; files: string[] }
+  /** `label`: a file's name under its page group. `files`: the ones the Filter keeps, when it keeps only some. */
+  | { type: "mod"; mod: ModInfo; label?: string; files?: string[] }
+  /** `filtered`: under a mod the Filter keeps for some files only; shown open. */
+  | { type: "folder"; mod: ModInfo; label: string; files: string[]; filtered?: boolean }
   | { type: "file"; mod: ModInfo; file: string };
 
 /** The game-folder prefix a file belongs under, for grouping (one level of folder nodes; deeper folders show as the file's label): archive/pc/mod, r6/scripts, red4ext/plugins/Foo, a CET mod folder. */
@@ -69,7 +71,36 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
     private readonly setup: () => SetupStep[] = () => [],
     /** The title bar's eye: true leaves out the mods that are off, and sections with none on. */
     private readonly hideOff: () => boolean = () => false,
+    /** The Filter's words (viewFilter.ts); none while it is off. */
+    private readonly filter: () => string[] = () => [],
   ) {}
+
+  /** What of a mod the Filter keeps, by its names (a page group's file also by the group's and its own). */
+  private kept(mod: ModInfo, page?: PageGroup, label?: string): ReturnType<typeof filterMod> {
+    return filterMod([mod.name, ...(page ? [page.name] : []), ...(label ? [label] : [])], mod.files, this.filter());
+  }
+
+  /** Whether the Filter alone keeps a mod (the eye left aside), by the same names the list uses. */
+  filterKeeps(mod: ModInfo, page?: PageGroup, label?: string): boolean {
+    return !!this.kept(mod, page, label);
+  }
+
+  /** Whether a mod is in the list: the eye's choice and the Filter's. */
+  private shows(mod: ModInfo, page?: PageGroup, label?: string): boolean {
+    return (!this.hideOff() || mod.enabled) && !!this.kept(mod, page, label);
+  }
+
+  /** A page group's file rows, as the eye and the Filter leave them. */
+  private pageChildren(g: PageGroup): ModNode[] {
+    const out: ModNode[] = [];
+    for (const f of g.families) {
+      const label = childName(g, f);
+      if (!this.shows(f.active, g, label)) continue;
+      const k = this.kept(f.active, g, label);
+      out.push({ type: "mod", mod: f.active, label, files: k && "files" in k ? k.files : undefined });
+    }
+    return out;
+  }
 
   refresh(): void {
     this.changed.fire(undefined);
@@ -84,8 +115,13 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
       // One node per mod; a mod with several versions in the library shows its active one.
       const groups: ModNode[] = [];
       const steps = this.setup();
-      if (steps.length) groups.push({ type: "group", label: "Set up", mods: [], steps });
-      for (const sec of sectionsOf(lib)) if (!this.hideOff() || sec.families.some((f) => f.active.enabled)) groups.push({ type: "group", label: sec.name, mods: sec.families.map((f) => f.active), user: sec.user, pages: sec.groups });
+      // The Set up rows are not mods: a Filter narrowing the list leaves them out until it is cleared.
+      if (steps.length && !this.filter().length) groups.push({ type: "group", label: "Set up", mods: [], steps });
+      for (const sec of sectionsOf(lib)) {
+        const node: ModNode = { type: "group", label: sec.name, mods: sec.families.map((f) => f.active), user: sec.user, pages: sec.groups };
+        // A section with nothing in it shows as it always did; the Filter and the eye leave out sections they emptied.
+        if ((!this.filter().length && !this.hideOff()) || this.getChildren(node).length) groups.push(node);
+      }
       return groups;
     }
     if (node.type === "group") {
@@ -95,20 +131,21 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
       const seen = new Set<string>();
       for (const mod of node.mods) {
         const page = node.pages?.find((g) => g.families.some((f) => f.active.id === mod.id));
-        if (this.hideOff() && !(page ? page.families.some((f) => f.active.enabled) : mod.enabled)) continue;
-        if (!page) out.push({ type: "mod", mod });
-        else if (!seen.has(page.key)) {
+        if (page) {
+          if (!seen.has(page.key) && this.pageChildren(page).length) out.push({ type: "page", group: page });
           seen.add(page.key);
-          out.push({ type: "page", group: page });
+        } else if (this.shows(mod)) {
+          const k = this.kept(mod);
+          out.push({ type: "mod", mod, files: k && "files" in k ? k.files : undefined });
         }
       }
       return out;
     }
-    if (node.type === "page") return node.group.families.filter((f) => !this.hideOff() || f.active.enabled).map((f) => ({ type: "mod", mod: f.active, label: childName(node.group, f) }));
+    if (node.type === "page") return this.pageChildren(node.group);
     if (node.type === "mod") {
       const groups = new Map<string, string[]>();
-      for (const f of node.mod.files) groups.set(topFolder(f), [...(groups.get(topFolder(f)) ?? []), f]);
-      return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([label, files]) => ({ type: "folder", mod: node.mod, label, files }));
+      for (const f of node.files ?? node.mod.files) groups.set(topFolder(f), [...(groups.get(topFolder(f)) ?? []), f]);
+      return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([label, files]) => ({ type: "folder", mod: node.mod, label, files, filtered: !!node.files }));
     }
     if (node.type === "folder") return node.files.map((file) => ({ type: "file", mod: node.mod, file }));
     return [];
@@ -166,8 +203,8 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
       return item;
     }
     if (node.type === "folder") {
-      const item = new vscode.TreeItem(node.label || "(game folder)", vscode.TreeItemCollapsibleState.Collapsed);
-      item.id = `${node.mod.id}/${node.label}`;
+      const item = new vscode.TreeItem(node.label || "(game folder)", node.filtered ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+      item.id = node.filtered ? `${node.mod.id}/${node.label}?filter` : `${node.mod.id}/${node.label}`;
       const lib = this.library();
       const sizes = lib ? modSize(lib, node.mod).files : undefined;
       const bytes = sizes ? node.files.reduce((n, f) => n + (sizes.get(f) ?? 0), 0) : 0;
@@ -201,8 +238,10 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
     }
     const { mod } = node;
     const status = this.status(mod);
-    const item = new vscode.TreeItem(node.label ?? mod.name, mod.files.length ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
-    item.id = mod.id;
+    // Kept by the Filter for some of its files only: open, so the files it matched show. Its own id, so
+    // VS Code does not carry the row's folded state over from the unfiltered list.
+    const item = new vscode.TreeItem(node.label ?? mod.name, node.files ? vscode.TreeItemCollapsibleState.Expanded : mod.files.length ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
+    item.id = node.files ? `${mod.id}?filter` : mod.id;
     const others = families(this.library()!).find((f) => f.active.id === mod.id)?.mods.length ?? 1;
     const lib = this.library();
     const size = lib ? formatBytes(modSize(lib, mod).total) : "";

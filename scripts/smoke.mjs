@@ -1041,6 +1041,20 @@ console.log("changes: ok");
   console.log("page columns: ok");
 }
 
+// The Mods view's Filter: exactly what was typed, every word, any order, in a name or a path; never adds.
+{
+  const files = ["red4ext/plugins/Codeware/Codeware.dll", "red4ext/plugins/Codeware/Scripts/Codeware.reds", "r6/scripts/Other/x.reds"];
+  assert.deepEqual(core.filterWords("  Code  DLL "), ["code", "dll"]);
+  assert.deepEqual(core.filterMod(["Codeware"], files, []), { all: true }, "no words: everything");
+  assert.deepEqual(core.filterMod(["Codeware"], files, core.filterWords("ware code")), { all: true }, "any order, in the name: the whole mod");
+  assert.deepEqual(core.filterMod(["Codeware"], files, core.filterWords("codeware dll")), { files: ["red4ext/plugins/Codeware/Codeware.dll"] }, "words across the name and a path: those files");
+  assert.deepEqual(core.filterMod(["Codeware"], files, core.filterWords("other")), { files: ["r6/scripts/Other/x.reds"] }, "a path alone");
+  assert.equal(core.filterMod(["Codeware"], files, core.filterWords("codeware lua")), undefined, "every word required");
+  assert.equal(core.filterMod(["Codeware"], files, core.filterWords("codewear")), undefined, "words are matched as typed, not loosely");
+  assert.deepEqual(core.filterMod(["Main File", "Big Pack"], [], core.filterWords("big")), { all: true }, "a page group's name counts for its files");
+  console.log("view filter: ok");
+}
+
 // Loadouts: save the current set, change things, load it back.
 {
   const file = core.saveLoadout(lib, "smoke", "2.31");

@@ -15,6 +15,7 @@ export * from "./pageColumns";
 export * from "./frameworks";
 export * from "./frameworkGet";
 export * from "./handPlaced";
+export * from "./viewFilter";
 export * from "./game";
 export * from "./fomod";
 export * from "./fomodAdd";

@@ -23,6 +23,7 @@ import { lineFile, lineName, lineOfFile, newestInLine, onlyLine, otherLineFiles,
 import { cleanChoices, hasFomod, PageColumnsKey } from "./pageColumns";
 import { childName, gatherGroups, groupOfFamily, groupToggle, pageGroups, setFamiliesOn, type PageGroup } from "./pageGroups";
 import { checkFrameworks, frameworkDetail, frameworkSummary, type FrameworkCheck } from "./frameworks";
+import { filterWords } from "./viewFilter";
 import { FrameworkSources, frameworkFamily, frameworkStates, latestFrameworkRelease, missingFrameworks, takeOverFromBuild, type FrameworkRelease, type FrameworkSource, type FrameworkState } from "./frameworkGet";
 import { FolderListings, moveOutOfGame, strays, takenOutFolder, unknownInGame, type Stray, type Unknown } from "./handPlaced";
 import { loadRequirements, needsCount, needsOf, refreshRequirements, saveRequirements, walkRequirements, walkSummary, type RequirementsCache, type Walk, type WalkItem } from "./requirements";
@@ -91,8 +92,9 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
   status.show();
   sevenZa = findSevenZip(extensionRoot);
 
-  view = new ModsView(() => library, statusFor, frameworkCheck, () => state.setup, hideOff);
+  view = new ModsView(() => library, statusFor, frameworkCheck, () => state.setup, hideOff, () => filterWords(viewFilter()));
   void vscode.commands.executeCommand("setContext", HideOffKey, hideOff());
+  void vscode.commands.executeCommand("setContext", "edgedeck.filterOn", !!viewFilter());
   // Checkboxes by hand: a page group's box is not the sum of its files' boxes (pageGroups.ts).
   tree = vscode.window.createTreeView("edgedeck.mods", { treeDataProvider: view, showCollapseAll: false, manageCheckboxStateManually: true });
   detail = new DetailPanel((action, id) => run(() => detailAction(action, id)));
@@ -136,6 +138,9 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
     ),
     vscode.commands.registerCommand("edgedeck.runGame", () => run(runGameCommand)),
     vscode.commands.registerCommand("edgedeck.hideOff", () => setHideOff(true)),
+    vscode.commands.registerCommand("edgedeck.filter", () => run(filterCommand)),
+    vscode.commands.registerCommand("edgedeck.filterChange", () => run(filterCommand)),
+    vscode.commands.registerCommand("edgedeck.clearFilter", () => setViewFilter("")),
     vscode.commands.registerCommand("edgedeck.showAll", () => setHideOff(false)),
     vscode.commands.registerCommand("edgedeck.moveLibrary", () => run(moveLibraryCommand)),
     vscode.commands.registerCommand("edgedeck.getFrameworks", () => run(getFrameworksCommand)),
@@ -1746,9 +1751,86 @@ async function setHideOff(on: boolean): Promise<void> {
   view.refresh();
 }
 
-/** Above the list while off mods are hidden, so a short list does not look like lost mods. */
+/** The Mods view's Filter (viewFilter.ts): the words typed, kept until cleared, as the eye is. */
+const FilterKey = "edgedeck.viewFilter";
+
+function viewFilter(): string {
+  return globalState.get<string>(FilterKey, "");
+}
+
+async function setViewFilter(text: string): Promise<void> {
+  const t = text.trim();
+  await globalState.update(FilterKey, t || undefined);
+  void vscode.commands.executeCommand("setContext", "edgedeck.filterOn", !!t);
+  updateTreeMessage();
+  view.refresh();
+}
+
+/** Filter...: narrows the Mods view as you type; Enter keeps it, Escape puts back the one before. */
+async function filterCommand(): Promise<void> {
+  const before = viewFilter();
+  const box = vscode.window.createInputBox();
+  box.title = "Filter the Mods view";
+  box.placeholder = "Words in a mod's name or a file's path";
+  box.prompt = "Every word must match, in any order. Empty clears the Filter.";
+  box.value = before;
+  // Clicking into the narrowed list must not close the box and throw away what was typed.
+  box.ignoreFocusOut = true;
+  let kept = false;
+  box.onDidChangeValue((v) => void setViewFilter(v));
+  box.onDidAccept(() => {
+    kept = true;
+    box.hide();
+  });
+  box.onDidHide(() => {
+    if (!kept) void setViewFilter(before);
+    box.dispose();
+  });
+  box.show();
+}
+
+/** The mod rows the view shows now (a page group's files each count). */
+function shownModRows(): number {
+  let n = 0;
+  const walk = (nodes: ModNode[]) => {
+    for (const node of nodes) {
+      if (node.type === "mod") n++;
+      else if (node.type === "group" || node.type === "page") walk(view.getChildren(node));
+    }
+  };
+  walk(view.getChildren());
+  return n;
+}
+
+/**
+ * Above the list: the Filter while it is on, with what it left, or which of the two (the Filter, the
+ * eye) emptied the list; else how many mods the eye hides, so a short list does not look like lost mods.
+ */
 function updateTreeMessage(): void {
   const off = library && hideOff() ? families(library).filter((f) => !f.active.enabled).length : 0;
+  const filter = viewFilter();
+  // An empty library keeps the view's welcome, with its setup buttons: no message over it.
+  if (library && library.mods.length && filter) {
+    const shown = shownModRows();
+    if (shown) {
+      tree.message = `Filter: "${filter}", ${shown} mod${shown === 1 ? "" : "s"}${off ? ", off ones hidden by the eye" : ""}. Clear the Filter in the title bar to see ${off ? "every mod that is on" : "them all"}.`;
+      return;
+    }
+    // Matched as the list matches them: a page group's file also by the group's name and its own.
+    const all = families(library);
+    const groups = pageGroups(all);
+    const offMatches = hideOff()
+      ? all.filter((f) => {
+          if (f.active.enabled) return false;
+          const g = groupOfFamily(groups, f.key);
+          return view.filterKeeps(f.active, g, g ? childName(g, f) : undefined);
+        }).length
+      : 0;
+    tree.message = offMatches
+      ? `No mod that is on matches the Filter "${filter}"; ${offMatches} that ${offMatches === 1 ? "is" : "are"} off ${offMatches === 1 ? "does" : "do"}, hidden by the eye in the title bar.`
+      : `No mod matches the Filter "${filter}". Clear the Filter in the title bar.`;
+    return;
+  }
   tree.message = !off ? undefined : off === families(library!).length ? `All ${off} mods are off and hidden. The eye in the title bar shows them.` : `${off} mod${off === 1 ? " is" : "s are"} off and hidden. The eye in the title bar shows ${off === 1 ? "it" : "them"}.`;
 }
 

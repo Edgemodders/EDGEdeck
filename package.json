@@ -245,6 +245,24 @@
         "icon": "$(eye)"
       },
       {
+        "command": "edgedeck.filter",
+        "title": "Filter...",
+        "category": "EDGEdeck",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgedeck.filterChange",
+        "title": "Filter...",
+        "category": "EDGEdeck",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "edgedeck.clearFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEdeck",
+        "icon": "$(clear-all)"
+      },
+      {
         "command": "edgedeck.showLog",
         "title": "Show log",
         "category": "EDGEdeck"
@@ -456,6 +474,21 @@
           "command": "edgedeck.showAll",
           "when": "view == edgedeck.mods && edgedeck.hideOff",
           "group": "navigation@6"
+        },
+        {
+          "command": "edgedeck.filter",
+          "when": "view == edgedeck.mods && !edgedeck.filterOn",
+          "group": "navigation@7"
+        },
+        {
+          "command": "edgedeck.filterChange",
+          "when": "view == edgedeck.mods && edgedeck.filterOn",
+          "group": "navigation@7"
+        },
+        {
+          "command": "edgedeck.clearFilter",
+          "when": "view == edgedeck.mods && edgedeck.filterOn",
+          "group": "navigation@8"
         },
         {
           "command": "edgedeck.checkUpdates",
@@ -684,6 +717,14 @@
         {
           "command": "edgedeck.wiki.mods",
           "when": "false"
+        },
+        {
+          "command": "edgedeck.filterChange",
+          "when": "false"
+        },
+        {
+          "command": "edgedeck.clearFilter",
+          "when": "edgedeck.filterOn"
         },
         {
           "command": "edgedeck.wiki.editor",
