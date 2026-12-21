@@ -588,7 +588,7 @@
         {
           "command": "edgedeck.mcpSetup",
           "when": "view == edgedeck.mods",
-          "group": "4_assistant@0"
+          "group": "z_assistant@0"
         },
         {
           "command": "edgedeck.loadLoadout",
