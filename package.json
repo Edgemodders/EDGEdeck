@@ -463,7 +463,7 @@
         {
           "command": "edgedeck.refresh",
           "when": "view == edgedeck.mods",
-          "group": "navigation@5"
+          "group": "2_folders@9"
         },
         {
           "command": "edgedeck.hideOff",
@@ -589,11 +589,6 @@
           "command": "edgedeck.mcpSetup",
           "when": "view == edgedeck.mods",
           "group": "z_assistant@0"
-        },
-        {
-          "command": "edgedeck.loadLoadout",
-          "when": "view == edgedeck.mods",
-          "group": "navigation@4"
         }
       ],
       "view/item/context": [
