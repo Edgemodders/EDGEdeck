@@ -80,6 +80,34 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
     return filterMod([mod.name, ...(page ? [page.name] : []), ...(label ? [label] : [])], mod.files, this.filter());
   }
 
+  /**
+   * Which rows the player opened or folded, by row. VS Code forgets the state of a row a filter (or
+   * the eye) hid, so after Clear the Filter an open mod came back folded (EDGEfx's finding, 2026-12-21);
+   * each row is given its own state back from here. A row the Filter opened for its matches is not one.
+   */
+  private readonly open = new Map<string, boolean>();
+
+  private rowKey(node: ModNode): string | undefined {
+    if (node.type === "group") return node.steps ? "setup" : `section:${node.label}`;
+    if (node.type === "page") return `page:${node.group.key}`;
+    if (node.type === "mod") return node.files ? undefined : `mod:${node.mod.id}`;
+    if (node.type === "folder") return node.filtered ? undefined : `folder:${node.mod.id}/${node.label}`;
+    return undefined;
+  }
+
+  /** From the view's expand and collapse events. */
+  remember(node: ModNode, open: boolean): void {
+    const k = this.rowKey(node);
+    if (k) this.open.set(k, open);
+  }
+
+  /** A row's state: what the player left it at, else its usual one. */
+  private stateOf(node: ModNode, usual: vscode.TreeItemCollapsibleState): vscode.TreeItemCollapsibleState {
+    const k = this.rowKey(node);
+    const o = k ? this.open.get(k) : undefined;
+    return o === undefined ? usual : o ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
+  }
+
   /** Whether the Filter alone keeps a mod (the eye left aside), by the same names the list uses. */
   filterKeeps(mod: ModInfo, page?: PageGroup, label?: string): boolean {
     return !!this.kept(mod, page, label);
@@ -153,7 +181,8 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
 
   getTreeItem(node: ModNode): vscode.TreeItem {
     if (node.type === "group" && node.steps) {
-      const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
+      const item = new vscode.TreeItem(node.label, this.stateOf(node, vscode.TreeItemCollapsibleState.Expanded));
+      item.id = "group:setup";
       item.description = `${node.steps.length} to do`;
       item.contextValue = "setupGroup";
       item.tooltip = "Things EDGEdeck needs or can use. Click a row to do it; the x hides a row you do not want.";
@@ -171,7 +200,8 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
     }
     if (node.type === "group") {
       const on = node.mods.filter((m) => m.enabled).length;
-      const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
+      const item = new vscode.TreeItem(node.label, this.stateOf(node, vscode.TreeItemCollapsibleState.Expanded));
+      item.id = `group:section:${node.label}`;
       item.description = `${node.mods.length}, ${on} on`;
       item.contextValue = "group";
       const check = node.label === "Frameworks" && !node.user ? this.frameworks() : undefined;
@@ -188,7 +218,7 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
     if (node.type === "page") {
       const g = node.group;
       const on = g.families.filter((f) => f.on).length;
-      const item = new vscode.TreeItem(g.name, vscode.TreeItemCollapsibleState.Expanded);
+      const item = new vscode.TreeItem(g.name, this.stateOf(node, vscode.TreeItemCollapsibleState.Expanded));
       item.id = g.key;
       item.description = `${g.families.length} files from one Nexus page, ${on} on`;
       item.tooltip = new vscode.MarkdownString(
@@ -203,7 +233,7 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
       return item;
     }
     if (node.type === "folder") {
-      const item = new vscode.TreeItem(node.label || "(game folder)", node.filtered ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+      const item = new vscode.TreeItem(node.label || "(game folder)", node.filtered ? vscode.TreeItemCollapsibleState.Expanded : this.stateOf(node, vscode.TreeItemCollapsibleState.Collapsed));
       item.id = node.filtered ? `${node.mod.id}/${node.label}?filter` : `${node.mod.id}/${node.label}`;
       const lib = this.library();
       const sizes = lib ? modSize(lib, node.mod).files : undefined;
@@ -240,7 +270,7 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
     const status = this.status(mod);
     // Kept by the Filter for some of its files only: open, so the files it matched show. Its own id, so
     // VS Code does not carry the row's folded state over from the unfiltered list.
-    const item = new vscode.TreeItem(node.label ?? mod.name, node.files ? vscode.TreeItemCollapsibleState.Expanded : mod.files.length ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
+    const item = new vscode.TreeItem(node.label ?? mod.name, node.files ? vscode.TreeItemCollapsibleState.Expanded : mod.files.length ? this.stateOf(node, vscode.TreeItemCollapsibleState.Collapsed) : vscode.TreeItemCollapsibleState.None);
     item.id = node.files ? `${mod.id}?filter` : mod.id;
     const others = families(this.library()!).find((f) => f.active.id === mod.id)?.mods.length ?? 1;
     const lib = this.library();

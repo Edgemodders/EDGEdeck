@@ -97,6 +97,11 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
   void vscode.commands.executeCommand("setContext", "edgedeck.filterOn", !!viewFilter());
   // Checkboxes by hand: a page group's box is not the sum of its files' boxes (pageGroups.ts).
   tree = vscode.window.createTreeView("edgedeck.mods", { treeDataProvider: view, showCollapseAll: false, manageCheckboxStateManually: true });
+  // The view keeps each row's open or folded state itself: VS Code forgets it for a row a filter hid.
+  context.subscriptions.push(
+    tree.onDidExpandElement((e) => view.remember(e.element, true)),
+    tree.onDidCollapseElement((e) => view.remember(e.element, false)),
+  );
   detail = new DetailPanel((action, id) => run(() => detailAction(action, id)));
   conflictsPanel = new ConflictsPanel((m) => run(() => conflictsAction(m)));
   modsPage = new ModsPage((m) => run(() => pageAction(m)));
