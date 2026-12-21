@@ -867,7 +867,11 @@ async function mcpSetupCommand(): Promise<void> {
   const q = (a: string) => (/[\\/:\s"&]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
   const line = `claude ${addArgs.map(q).join(" ")}`;
   const jsonEntry = JSON.stringify({ edgedeck: { command, args: [file, ...flags], env } }, null, 2);
-  const inVsCode = (vscode as unknown as { lm?: { registerMcpServerDefinitionProvider?: unknown } }).lm?.registerMcpServerDefinitionProvider ? "Agents inside this editor already see EDGEdeck's tools." : "This editor is older than VS Code 1.101, so agents inside it do not see MCP servers.";
+  // VS Code's own chat starts the server registerMcp registers, only where it is on: EDGEkit turns it
+  // off (chat.disableAIFeatures), and Claude Code never reads those registrations, so nothing more is claimed.
+  const editorMcp = !!(vscode as unknown as { lm?: { registerMcpServerDefinitionProvider?: unknown } }).lm?.registerMcpServerDefinitionProvider && !!(vscode as unknown as { McpStdioServerDefinition?: unknown }).McpStdioServerDefinition;
+  const chatOn = editorMcp && vscode.workspace.getConfiguration("chat").get<boolean>("disableAIFeatures") !== true;
+  const inVsCode = chatOn ? "VS Code's own chat already sees EDGEdeck's tools. For any other assistant, pick one below." : "Pick how to connect an assistant to EDGEdeck's tools.";
   const picked = await vscode.window.showQuickPick(
     [
       { label: "$(plug) Connect Claude Code", description: "for Claude Code", detail: "Runs Claude Code's own claude mcp add, for every project. Claude Code then has edgedeck_list, edgedeck_deploy and the rest.", action: "connect" },
