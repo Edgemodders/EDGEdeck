@@ -10,7 +10,8 @@ export const WikiPages: Record<string, string> = {
   mods: "edgedeck/mods-view.html#the-mods-view",
 };
 
-export const WikiHome = "edgedeck/index.html";
+/** EDGEdeck's front page, the book on the view's header ("EDGEdeck Wiki", the owner's choice of 2026-12-21). */
+export const WikiHome = "edgedeck/";
 
 /** Each editor tab's page, by its panel's view type. */
 const ByViewType: Record<string, string> = {

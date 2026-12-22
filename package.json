@@ -51,7 +51,7 @@
       "edgedeck": [
         {
           "id": "edgedeck.mods",
-          "name": "Mods"
+          "name": "EDGEdeck"
         }
       ]
     },
@@ -411,8 +411,7 @@
       },
       {
         "command": "edgedeck.wiki",
-        "title": "Open the Wiki",
-        "category": "EDGEdeck",
+        "title": "EDGEdeck Wiki",
         "icon": "$(book)"
       },
       {
@@ -436,9 +435,14 @@
       ],
       "view/title": [
         {
-          "command": "edgedeck.wiki.mods",
+          "command": "edgedeck.wiki",
           "when": "view == edgedeck.mods",
           "group": "navigation@9"
+        },
+        {
+          "command": "edgedeck.wiki.mods",
+          "when": "view == edgedeck.mods",
+          "group": "z_assistant@1"
         },
         {
           "command": "edgedeck.openPage",

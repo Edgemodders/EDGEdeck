@@ -30,8 +30,11 @@ tab("mainThreadWebview-edgedeck.detail", "edgedeck/mods-view.html#the-detail-pan
 tab("edgedeck.changes", "edgedeck/deploying.html#check-before-you-deploy", "pending changes");
 tab("edgedeck.conflicts", "edgedeck/conflicts.html#the-conflicts-page", "conflicts");
 tab("edgedeck.fomod", "edgedeck/adding-mods.html#mods-with-an-installer-fomod", "the FOMOD installer");
-tab("edgedeck.other", "edgedeck/index.html", "a tab with no page of its own");
-tab(undefined, "edgedeck/index.html", "no tab");
+tab("edgedeck.other", "edgedeck/", "a tab with no page of its own");
+tab(undefined, "edgedeck/", "no tab");
+
+// The view's header book is EDGEdeck Wiki, the front page.
+check(w.WikiHome === "edgedeck/" && JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).contributes.menus["view/title"].some((m) => m.command === "edgedeck.wiki" && m.group?.startsWith("navigation")), "the header's book opens EDGEdeck's front page");
 
 // Every view in package.json has a page and a hidden book command on its title bar.
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
@@ -44,7 +47,7 @@ for (const view of Object.values(pkg.contributes.views).flat()) {
 
 // Every page and heading the buttons can open, from the source, on the live wiki.
 const src = fs.readFileSync(path.join(root, "src/wikiPages.ts"), "utf8");
-const pages = [...new Set([...src.matchAll(/"(edgedeck\/[a-z-]+\.html(?:#[a-z0-9-]+)?)"/g)].map((m) => m[1]))];
+const pages = [...new Set([w.WikiHome, ...[...src.matchAll(/"(edgedeck\/[a-z-]+\.html(?:#[a-z0-9-]+)?)"/g)].map((m) => m[1])])];
 const base = "https://edgemodders.ai/wiki/";
 for (const p of pages) {
   const [file, anchor] = p.split("#");
