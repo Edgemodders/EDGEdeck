@@ -4,7 +4,7 @@ title: Linux plan
 
 # EDGEdeck on Linux: the plan for #21
 
-**Status: a plan, nothing built (2026-12-24).** For [#21](https://github.com/Edgemodders/EDGEdeck/issues/21), asked by EDGEkit's session for the owner's Linux test (Pop!_OS 22.04, Flatpak Steam, game 2.51 under Proton). It waits on the owner's go and on the decisions at the end. Nothing is released for Linux until the owner says so.
+**Status: a plan, nothing built (2026-12-24).** For [#21](https://github.com/Edgemodders/EDGEdeck/issues/21), asked by EDGEkit's session for the owner's Linux test (Pop!_OS 22.04, Flatpak Steam, game 2.51 under Proton). **The owner's answer (2026-12-25): start after 0.37.1 is out, and ask the five decisions at the end of this page then.** Nothing is released for Linux until the owner says so.
 
 EDGEdeck is TypeScript in VS Code, which runs natively on Linux, so most of it needs no change. What follows is every place the code assumes Windows today (read on 2026-12-24), grouped into three steps that can each be tested on the laptop.
 

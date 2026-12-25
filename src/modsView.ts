@@ -87,18 +87,49 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
    */
   private readonly open = new Map<string, boolean>();
 
+  /** A row's own key, as the unfiltered list shows it. */
   private rowKey(node: ModNode): string | undefined {
     if (node.type === "group") return node.steps ? "setup" : `section:${node.label}`;
     if (node.type === "page") return `page:${node.group.key}`;
-    if (node.type === "mod") return node.files ? undefined : `mod:${node.mod.id}`;
-    if (node.type === "folder") return node.filtered ? undefined : `folder:${node.mod.id}/${node.label}`;
+    if (node.type === "mod") return `mod:${node.mod.id}`;
+    if (node.type === "folder") return `folder:${node.mod.id}/${node.label}`;
     return undefined;
   }
 
-  /** From the view's expand and collapse events. */
+  /** The key of a row the Filter opened for its matches (a mod kept for some files, and its folders). */
+  private filterKey(node: ModNode): string | undefined {
+    if (node.type === "mod" && node.files) return `filter:mod:${node.mod.id}`;
+    if (node.type === "folder" && node.filtered) return `filter:folder:${node.mod.id}/${node.label}`;
+    return undefined;
+  }
+
+  /**
+   * From the view's expand and collapse events. A row folded by hand stays folded, the Filter on or
+   * not (the owner's rule for every tool, 2026-12-25): a row the Filter opened and the player folded is
+   * kept folded while the Filter shows it, and after Clear the Filter too. Opening one the Filter opened
+   * changes nothing after Clear: the list then shows it as the player left it before.
+   */
   remember(node: ModNode, open: boolean): void {
+    const fk = this.filterKey(node);
+    if (fk) {
+      this.open.set(fk, open);
+      const k = this.rowKey(node);
+      if (k && !open) this.open.set(k, false);
+      return;
+    }
     const k = this.rowKey(node);
     if (k) this.open.set(k, open);
+  }
+
+  /** A row the Filter opened: open unless the player folded it. Each Filter starts afresh. */
+  private filterState(node: ModNode): vscode.TreeItemCollapsibleState {
+    const fk = this.filterKey(node);
+    return fk && this.open.get(fk) === false ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded;
+  }
+
+  /** Forgets which rows the Filter opened were folded: called when the Filter is cleared or changed to a new one. */
+  forgetFilterRows(): void {
+    for (const k of [...this.open.keys()]) if (k.startsWith("filter:")) this.open.delete(k);
   }
 
   /** A row's state: what the player left it at, else its usual one. */
@@ -233,7 +264,7 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
       return item;
     }
     if (node.type === "folder") {
-      const item = new vscode.TreeItem(node.label || "(game folder)", node.filtered ? vscode.TreeItemCollapsibleState.Expanded : this.stateOf(node, vscode.TreeItemCollapsibleState.Collapsed));
+      const item = new vscode.TreeItem(node.label || "(game folder)", node.filtered ? this.filterState(node) : this.stateOf(node, vscode.TreeItemCollapsibleState.Collapsed));
       item.id = node.filtered ? `${node.mod.id}/${node.label}?filter` : `${node.mod.id}/${node.label}`;
       const lib = this.library();
       const sizes = lib ? modSize(lib, node.mod).files : undefined;
@@ -270,7 +301,7 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
     const status = this.status(mod);
     // Kept by the Filter for some of its files only: open, so the files it matched show. Its own id, so
     // VS Code does not carry the row's folded state over from the unfiltered list.
-    const item = new vscode.TreeItem(node.label ?? mod.name, node.files ? vscode.TreeItemCollapsibleState.Expanded : mod.files.length ? this.stateOf(node, vscode.TreeItemCollapsibleState.Collapsed) : vscode.TreeItemCollapsibleState.None);
+    const item = new vscode.TreeItem(node.label ?? mod.name, node.files ? this.filterState(node) : mod.files.length ? this.stateOf(node, vscode.TreeItemCollapsibleState.Collapsed) : vscode.TreeItemCollapsibleState.None);
     item.id = node.files ? `${mod.id}?filter` : mod.id;
     const others = families(this.library()!).find((f) => f.active.id === mod.id)?.mods.length ?? 1;
     const lib = this.library();

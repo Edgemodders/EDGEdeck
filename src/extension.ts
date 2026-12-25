@@ -1887,6 +1887,8 @@ function viewFilter(): string {
 
 async function setViewFilter(text: string): Promise<void> {
   const t = text.trim();
+  // A new Filter opens its matches afresh; the folds made under the old one stay on the rows themselves.
+  if (!t) view.forgetFilterRows();
   await globalState.update(FilterKey, t || undefined);
   void vscode.commands.executeCommand("setContext", "edgedeck.filterOn", !!t);
   updateTreeMessage();
