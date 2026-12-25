@@ -936,6 +936,7 @@
     "test:ui": "node scripts/ui-test.mjs",
     "release:notes": "node scripts/release-notes.mjs",
     "check:wiki": "node scripts/wiki-check.mjs",
+    "check:vsix": "node scripts/vsix-check.mjs",
     "release": "gh workflow run release.yml --ref main -f release=true -f nexus=true",
     "release:nexus": "gh workflow run release.yml --ref main -f release=true -f nexus=true"
   },

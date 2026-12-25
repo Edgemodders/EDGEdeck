@@ -2172,11 +2172,13 @@ console.log("undo: ok");
   console.log("installMods: ok");
 }
 
-// Vortex, if present on this machine: list and classify, import into the temp library, never write.
-const vortex = core.listVortexMods(game);
+// Vortex, if present on this machine: list and classify, import a sample into the temp library, never write.
+// A sample: the owner's 1,473 mods copied 35 GB into a temp folder on another drive in over an hour (2026-12-24).
+const vortexAll = core.listVortexMods(game);
+const vortex = vortexAll.slice(0, 20);
 if (vortex.length) {
   const imported = core.importFromVortex(lib, vortex);
-  console.log(`vortex: ${vortex.length} mods found, ${imported.added.length} imported, ${imported.skipped.length} skipped`);
+  console.log(`vortex: ${vortexAll.length} mods found, the first ${vortex.length} imported as a sample: ${imported.added.length} added, ${imported.skipped.length} skipped`);
   for (const s of imported.skipped) console.log(`  skipped ${s.name}: ${s.reason}`);
   for (const m of imported.added) console.log(`  ${m.name} ${m.version} [${m.kinds.join(" ")}] ${m.files.length} files, ${m.enabled ? "on" : "off"}`);
 } else {

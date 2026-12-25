@@ -1,5 +1,8 @@
 src/**
 scripts/**
+.claude/**
+.gitignore
+.gitattributes
 docs/**
 tools/**
 .github/**

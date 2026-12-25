@@ -131,6 +131,8 @@ jobs:
       - run: npm run build
       - run: npm run smoke
       - run: npm run test:fomod
+      # Only the files the extension needs go into the VSIX (a checkout's .claude folder once went in).
+      - run: npm run check:vsix
 
       - name: Package
         run: npx vsce package --no-dependencies --target win32-x64 --readme-path docs/marketplace.md --out "dist/edgedeck-${VERSION}.vsix"
