@@ -2,7 +2,7 @@
 // the Mods view, the four verbs (add, on/off, deploy, remove), undo, import from Vortex, the detail
 // panel, and the archive conflict scan through REDbridge when it is available.
 
-import { execFile, spawn } from "node:child_process";
+import { exec, execFile, spawn } from "node:child_process";
 import fs from "./fsx";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -38,6 +38,7 @@ import { addMod, defaultLibraryPath, downloadsFolder, keepDownload, loadLibrary,
 import { activeLoadout, deleteLoadout, exportLoadout, findLoadout, importLoadout, listLoadouts, loadoutNameProblem, loadoutState, makeActive, newLoadout, readLoadout, renameLoadout, saveLoadout, setInLoadout, syncActiveLoadout } from "./loadouts";
 import { ModsView, type ModNode, type SetupStep } from "./modsView";
 import { registerWiki } from "./wiki";
+import { addLine, connect, findAssistants, SERVER, serverArgs, stateOf, type Assistant, type Run, type Runner } from "./connect";
 import { md5OfFile } from "./fileBytes";
 import { AlreadyUnderWay, single as singleBase, type SingleOptions } from "./single";
 import { DownloadCancelled, DownloadQueue, downloadsAtOnce, progressText, SpeedMeter } from "./downloads";
@@ -815,117 +816,101 @@ function mcpServerCopy(): string {
   return file;
 }
 
-/** A program's output, run off the extension host's thread. */
-function runProgram(file: string, args: string[], extra: { windowsVerbatimArguments?: boolean; cwd?: string } = {}): Promise<{ ok: boolean; output: string }> {
+/** A command line through the shell (claude and codex are often .cmd files), off the extension host's thread. */
+const shellRun: Run = (line, cwd) =>
+  new Promise((resolve) => exec(line, { windowsHide: true, timeout: 60000, ...(cwd ? { cwd } : {}) }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
+
+/** Node 20 or later on the PATH runs the server; else this editor's own binary as Node. */
+function serverRunner(): Promise<Runner> {
   return new Promise((resolve) => {
-    execFile(file, args, { encoding: "utf8", windowsHide: true, timeout: 30000, ...extra }, (err, stdout, stderr) => {
-      const output = `${stdout ?? ""}${stderr ?? ""}`.trim();
-      resolve({ ok: !err, output: output || (err ? err.message : "") });
+    execFile("node", ["--version"], { windowsHide: true, timeout: 10000 }, (err, out) => {
+      const major = Number(/^v(\d+)/.exec(String(out).trim())?.[1] ?? 0);
+      resolve(!err && major >= 20 ? { command: "node", env: {} } : { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } });
     });
   });
 }
 
-/** Where Claude Code's `claude` command is, from `where.exe`; undefined when it is not on the PATH. */
-async function claudeOnPath(): Promise<string | undefined> {
-  const r = await runProgram("where.exe", ["claude"]);
-  if (!r.ok) return undefined;
-  const found = r.output.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  return found.find((p) => /\.exe$/i.test(p)) ?? found.find((p) => /\.(cmd|bat)$/i.test(p));
-}
-
-/**
- * Runs Claude Code's own command. An .exe runs as it is (Node quotes its arguments). A .cmd (an npm
- * install) needs cmd.exe, which expands %...% even inside quotes, so an argument holding % is refused
- * there and the player is offered the command to copy instead.
- */
-function runClaude(claude: string, args: string[], cwd?: string): Promise<{ ok: boolean; output: string }> {
-  if (/\.exe$/i.test(claude)) return runProgram(claude, args, { cwd });
-  if (args.some((a) => a.includes("%"))) return Promise.resolve({ ok: false, output: "a folder name holds %, which cmd.exe would change; run the copied command in a terminal instead" });
-  // Doubled backslashes before a closing quote, so the program that reads the line (node) keeps them.
-  const quote = (a: string) => (/[\s"&|<>^()!]/.test(a) ? `"${a.replace(/"/g, '""').replace(/(\\+)$/, "$1$1")}"` : a);
-  return runProgram("cmd.exe", ["/d", "/s", "/c", `"${[quote(claude), ...args.map(quote)].join(" ")}"`], { windowsVerbatimArguments: true, cwd });
-}
-
-/** A folder path without separators at its end (a drive root like E:\ kept): "E:\Mods\" would end in an escaped quote. */
-function bareFolder(p: string): string {
-  const t = p.replace(/[\\/]+$/, "");
-  return /^[a-z]:$/i.test(t) ? `${t}\\` : t;
-}
-
 /**
  * "EDGEdeck: Connect an Assistant (MCP)...", also in the Mods view's "..." menu: the EDGE tools' one
- * pattern (EDGEfx's, the owner's choice of 2026-12-21). Claude Code is connected by its own command
- * (two entries for it), any other MCP client by a JSON entry or the server file; agents inside the
- * editor see the server without a click (registerMcp).
+ * pattern (EDGEfx's, the owner's yes of 2026-12-26). A "Connect ..." row for each assistant found
+ * (Claude Code, Codex), each through its own command, its state as the description; a "Copy the ...
+ * command" row for each; then a JSON entry and the server file for any MCP client. A plugin that
+ * already carries the server is said, and nothing is added beside it. The detection and the commands
+ * are in src/connect.ts. EDGEDECK_CONNECT_HOME points it at a scratch home folder, for tests.
  */
 async function mcpSetupCommand(): Promise<void> {
   const file = mcpServerCopy();
+  if (!fs.existsSync(file)) {
+    void vscode.window.showErrorMessage("EDGEdeck: the MCP server file is missing. Reinstall EDGEdeck, then try again.");
+    return;
+  }
   const s = settings();
-  const flags = ["--library", bareFolder(s.libraryPath), ...(s.gamePath ? ["--game", bareFolder(s.gamePath)] : [])];
-  // The server needs Node 20 or later. Claude Code's own installer brings none, so without node on the
-  // PATH the entry runs the server with this editor's own executable, as its agents do.
-  const node = (await runProgram("where.exe", ["node"])).ok;
-  const command = node ? "node" : process.execPath;
-  const env: Record<string, string> = node ? {} : { ELECTRON_RUN_AS_NODE: "1" };
-  const addArgs = ["mcp", "add", "--scope", "user", ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]), "edgedeck", "--", command, file, ...flags];
-  // Every path quoted, so the line pastes the same in cmd, PowerShell and Git Bash (which eats bare backslashes).
-  const q = (a: string) => (/[\\/:\s"&]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
-  const line = `claude ${addArgs.map(q).join(" ")}`;
-  const jsonEntry = JSON.stringify({ edgedeck: { command, args: [file, ...flags], env } }, null, 2);
+  const args = serverArgs(s.libraryPath, s.gamePath || undefined);
+  const home = process.env.EDGEDECK_CONNECT_HOME || os.homedir();
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const [run, found] = await Promise.all([serverRunner(), findAssistants(home, shellRun, folder)]);
+  const editorsNode = run.command === process.execPath;
   // VS Code's own chat starts the server registerMcp registers, only where it is on: EDGEkit turns it
   // off (chat.disableAIFeatures), and Claude Code never reads those registrations, so nothing more is claimed.
   const editorMcp = !!(vscode as unknown as { lm?: { registerMcpServerDefinitionProvider?: unknown } }).lm?.registerMcpServerDefinitionProvider && !!(vscode as unknown as { McpStdioServerDefinition?: unknown }).McpStdioServerDefinition;
   const chatOn = editorMcp && vscode.workspace.getConfiguration("chat").get<boolean>("disableAIFeatures") !== true;
   const inVsCode = chatOn ? "VS Code's own chat already sees EDGEdeck's tools. For any other assistant, pick one below." : "Pick how to connect an assistant to EDGEdeck's tools.";
-  const picked = await vscode.window.showQuickPick(
-    [
-      { label: "$(plug) Connect Claude Code", description: "for Claude Code", detail: "Runs Claude Code's own claude mcp add, for every project. Claude Code then has edgedeck_list, edgedeck_deploy and the rest.", action: "connect" },
-      { label: "$(terminal) Copy the Claude Code command", description: "for Claude Code", detail: "The same, as a line to paste in a terminal.", action: "copy" },
-      { label: "$(json) Copy a JSON entry", description: "for any MCP client", detail: "The server entry for a client's MCP settings file.", action: "json" },
-      { label: "$(file) Reveal the server file", description: "for any MCP client", detail: `${file}: Node 20 or later runs it with --library <folder>.`, action: "reveal" },
-    ],
-    { title: "EDGEdeck: Connect an Assistant (MCP)", placeHolder: inVsCode },
-  );
+  type Row = vscode.QuickPickItem & { act: "connect" | "copy" | "json" | "reveal"; who?: Assistant };
+  const rows: Row[] = [
+    ...found.map((a): Row => ({
+      label: `$(plug) Connect ${a.name}`,
+      description: stateOf(a),
+      detail: a.connected.plugin && (a.connected.user || a.connected.here)
+        ? "Every tool runs twice. Pick it for the line that removes EDGEdeck's own entry, leaving the plugin's."
+        : a.connected.plugin
+          ? `Nothing to do: the plugin brings EDGEdeck's tools to ${a.name}. A second registration would run every tool twice.`
+          : `Registers EDGEdeck for every ${a.name} session, with your library, replacing an older registration. Then start a new ${a.name} session.`,
+      act: "connect",
+      who: a,
+    })),
+    ...found.filter((a) => !a.connected.plugin).map((a): Row => ({ label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", act: "copy", who: a })),
+    { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server entry for a client's MCP settings file.", act: "json" },
+    { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later and --library <folder>.", act: "reveal" },
+  ];
+  const picked = await vscode.window.showQuickPick(rows, { title: "EDGEdeck: Connect an Assistant (MCP)", placeHolder: inVsCode });
   if (!picked) return;
+  const node = editorsNode ? " It runs with VS Code's own Node, since Node 20 or later isn't on the PATH: connect again if VS Code moves." : "";
+  if (picked.act === "reveal") {
+    await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file));
+    return;
+  }
+  if (picked.act === "json") {
+    await vscode.env.clipboard.writeText(JSON.stringify({ [SERVER]: { command: run.command, args: [file, ...args], ...(Object.keys(run.env).length ? { env: run.env } : {}) } }, null, 2));
+    void vscode.window.showInformationMessage(`Copied the JSON entry for EDGEdeck's server.${node}`);
+    return;
+  }
+  const a = picked.who!;
+  const line = addLine(a.id, run, file, args);
   log.appendLine(`MCP: ${line}`);
-  if (picked.action === "connect") {
-    const claude = await claudeOnPath();
-    if (!claude) {
-      const a = await vscode.window.showWarningMessage("Claude Code's claude command isn't on the PATH. Copy the command and run it where Claude Code works?", "Copy the Command", "Show Log");
-      if (a === "Copy the Command") await vscode.env.clipboard.writeText(line);
-      else if (a === "Show Log") log.show(true);
+  if (picked.act === "copy") {
+    await vscode.env.clipboard.writeText(line);
+    void vscode.window.showInformationMessage(`Copied. Paste it in a terminal, then start a new ${a.name} session.${node}`);
+    return;
+  }
+  const result = await connect(a, shellRun, run, file, folder, args);
+  if (result.removed.length) log.appendLine(`MCP: removed EDGEdeck's earlier registration with ${a.name} (${result.removed.join(", ")})`);
+  log.appendLine(`MCP: ${result.said}`);
+  if (result.ok) {
+    void vscode.window.showInformationMessage(`${result.said}${node}`);
+    return;
+  }
+  if (a.connected.plugin) {
+    if (!result.copy) {
+      void vscode.window.showInformationMessage(result.said);
       return;
     }
-    // A server of this name from before is replaced, not doubled: the user entry, and the one an older
-    // EDGEdeck's copied line made in a project folder (that one wins there, and points at an extension
-    // folder an update removed), in each folder open in this window.
-    const removed = await runClaude(claude, ["mcp", "remove", "--scope", "user", "edgedeck"]);
-    log.appendLine(`MCP: claude mcp remove (user): ${removed.output || (removed.ok ? "done" : "nothing to remove")}`);
-    for (const folder of vscode.workspace.workspaceFolders ?? []) {
-      const local = await runClaude(claude, ["mcp", "remove", "--scope", "local", "edgedeck"], folder.uri.fsPath);
-      if (local.ok) log.appendLine(`MCP: claude mcp remove (local, ${folder.uri.fsPath}): ${local.output || "done"}`);
-    }
-    const added = await runClaude(claude, addArgs);
-    log.appendLine(`MCP: claude mcp add: ${added.output || (added.ok ? "done" : "failed")}`);
-    if (added.ok) void vscode.window.showInformationMessage(`Claude Code has EDGEdeck's tools now${node ? "" : " (run with this editor, since Node is not on the PATH)"}. Start a new Claude Code session in your project's folder to use them.`);
-    else {
-      const a = await vscode.window.showWarningMessage(
-        `Claude Code could not add EDGEdeck's server${removed.ok ? ", and the edgedeck entry it had before was removed" : ""}. Copy the command and run it in a terminal, or see the log.`,
-        "Copy the Command",
-        "Show Log",
-      );
-      if (a === "Copy the Command") await vscode.env.clipboard.writeText(line);
-      else if (a === "Show Log") log.show(true);
-    }
-  } else if (picked.action === "copy") {
-    await vscode.env.clipboard.writeText(line);
-    void vscode.window.showInformationMessage("Copied. Paste it in a terminal, then start a new Claude Code session in your project's folder.");
-  } else if (picked.action === "json") {
-    await vscode.env.clipboard.writeText(jsonEntry);
-    void vscode.window.showInformationMessage("Copied the JSON entry for the server.");
-  } else {
-    await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file));
+    // Connected twice: the modder's own entry is theirs to remove, so the line is only copied.
+    if ((await vscode.window.showWarningMessage(`EDGEdeck: ${result.said}`, "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(result.copy);
+    return;
   }
+  const choice = await vscode.window.showWarningMessage(`EDGEdeck: ${result.said}`, "Copy the Command", "Show Log");
+  if (choice === "Copy the Command") await vscode.env.clipboard.writeText(line);
+  else if (choice === "Show Log") log.show(true);
 }
 
 // ---- watching: pick up what an assistant or the command line changed ---------------------------

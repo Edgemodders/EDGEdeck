@@ -22,7 +22,7 @@ EDGEdeck is TypeScript in VS Code, which runs natively on Linux, so most of it n
 | L8 | Hardlinks | Same volume, checked with a canary file | Unchanged: the check already uses the device number, not a drive letter |
 | L9 | Run game | Steam's `steam://run/1091500//-modded/`, else the exe | Steam's link through `xdg-open` (VS Code's `openExternal`); the exe route is not offered |
 | L10 | Vortex import and its Set up step | Reads Vortex's folders | Hidden on Linux: Vortex does not run there |
-| L11 | Connect an Assistant | `where.exe`, `claude.cmd` through cmd.exe | `which claude`; no cmd quoting; the server copy under L2's folder |
+| L11 | Connect an Assistant | `claude --version` and `codex --version` through the shell (cmd.exe), a `%VARIABLE%` refused (src/connect.ts, EDGEfx's pattern) | the same commands through sh; `$` in a path refused instead; the server copy under L2's folder |
 
 ## The steps
 

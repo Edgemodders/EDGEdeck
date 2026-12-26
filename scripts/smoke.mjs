@@ -1055,6 +1055,94 @@ console.log("changes: ok");
   console.log("view filter: ok");
 }
 
+// Connect an Assistant (src/connect.ts, EDGEfx's pattern): which assistants are found, how each reaches EDGEdeck now,
+// and what connecting runs. A scratch home folder and stand-in commands: never the owner's real settings or the real
+// claude and codex.
+await (async () => {
+  const home = fs.mkdtempSync(path.join(tmp, "connect-"));
+  const write = (file, body) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof body === "string" ? body : JSON.stringify(body)); };
+  const commands = (answer, fail = []) => {
+    const ran = [];
+    const run = async (line, cwd) => {
+      ran.push({ line, cwd });
+      const failed = fail.some((f) => f.test(line));
+      return { ok: answer.some((c) => line.startsWith(`${c} `)) && !failed, out: failed ? "refused\nmore" : "ok" };
+    };
+    return { run, ran };
+  };
+  const NODE = { command: "node", env: {} };
+  const FILE = "C:\\Users\\x\\AppData\\Local\\EDGEdeck\\server\\edgedeck-mcp.cjs";
+  const ARGS = core.serverArgs("E:\\Mods\\Library\\", "E:\\Steam\\Cyberpunk 2077");
+
+  // Found by the command, or by the settings folder.
+  assert.deepEqual(await core.findAssistants(home, commands([]).run), [], "nothing on a clean PC");
+  fs.mkdirSync(path.join(home, ".codex"));
+  const one = await core.findAssistants(home, commands([]).run);
+  assert.deepEqual(one.map((a) => [a.id, a.cli]), [["codex", false]]);
+  assert.match(core.stateOf(one[0]), /codex command is not on the PATH/);
+  assert.deepEqual((await core.findAssistants(home, commands(["claude", "codex"]).run)).map((a) => [a.id, a.cli]), [["claude", true], ["codex", true]]);
+
+  // How each reaches EDGEdeck: for every session, in this folder only, or through a plugin.
+  write(path.join(home, ".claude.json"), { mcpServers: { edgedeck: {} }, projects: { "E:/Mods/Proj": { mcpServers: { edgedeck: {} } } } });
+  write(path.join(home, ".codex", "config.toml"), "[mcp_servers.pencil]\ncommand = \"x\"\n\n[mcp_servers.edgedeck]\ncommand = \"node\"\n");
+  const [claude, codex] = await core.findAssistants(home, commands(["claude", "codex"]).run, "e:\\mods\\proj\\");
+  assert.deepEqual(claude.connected, { user: true, here: true, plugin: undefined });
+  assert.equal(core.stateOf(claude), "connected");
+  assert.deepEqual(codex.connected, { user: true, here: false });
+  const dir = path.join(home, ".claude", "plugins", "cache", "edgemodders", "edge", "0.3.0");
+  write(path.join(home, ".claude", "plugins", "installed_plugins.json"), { version: 2, plugins: { "edge@edgemodders": [{ scope: "user", installPath: dir }] } });
+  write(path.join(dir, ".claude-plugin", "plugin.json"), { name: "edge", mcpServers: { rednode: {} } });
+  write(path.join(home, ".claude", "settings.json"), { enabledPlugins: { "edge@edgemodders": true } });
+  assert.equal(core.pluginWith(home, "edgedeck"), undefined, "installed and enabled, but without edgedeck");
+  write(path.join(dir, ".claude-plugin", "plugin.json"), { name: "edge", mcpServers: { rednode: {}, edgedeck: {} } });
+  assert.equal(core.pluginWith(home, "edgedeck"), "plugin:edge:edgedeck");
+  write(path.join(home, ".claude", "settings.json"), { enabledPlugins: { "edge@edgemodders": false } });
+  assert.equal(core.pluginWith(home, "edgedeck"), undefined, "not enabled");
+  write(path.join(home, ".claude", "settings.json"), { enabledPlugins: { "edge@edgemodders": true } });
+  const [withPlugin] = await core.findAssistants(home, commands(["claude"]).run);
+  assert.match(core.stateOf(withPlugin), /^connected twice: by the EDGE plugin \(plugin:edge:edgedeck\) and by an entry of its own$/);
+  write(path.join(home, ".claude.json"), {});
+  assert.equal(core.stateOf((await core.findAssistants(home, commands(["claude"]).run))[0]), "connected by the EDGE plugin (plugin:edge:edgedeck)");
+
+  // The lines: the server's file, then the library and game folders, each quoted, no backslash before a closing quote.
+  assert.deepEqual(ARGS, ["--library", "E:\\Mods\\Library", "--game", "E:\\Steam\\Cyberpunk 2077"]);
+  assert.deepEqual(core.serverArgs("E:\\"), ["--library", "E:/"], "a drive root");
+  assert.equal(core.addLine("claude", { command: "C:\\Code\\Code.exe", env: { ELECTRON_RUN_AS_NODE: "1" } }, FILE, ARGS), `claude mcp add --scope user edgedeck -e ELECTRON_RUN_AS_NODE=1 -- "C:\\Code\\Code.exe" "${FILE}" --library "E:\\Mods\\Library" --game "E:\\Steam\\Cyberpunk 2077"`);
+  assert.equal(core.addLine("codex", NODE, FILE, ARGS), `codex mcp add edgedeck -- "node" "${FILE}" --library "E:\\Mods\\Library" --game "E:\\Steam\\Cyberpunk 2077"`);
+
+  // Connecting takes the earlier registrations away first, each through its assistant's own command.
+  const c = commands(["claude"]);
+  const done = await core.connect({ id: "claude", name: "Claude Code", cli: true, connected: { user: true, here: true } }, c.run, NODE, FILE, "E:\\Mods\\Proj", ARGS);
+  assert.ok(done.ok && /list your mods/.test(done.said));
+  assert.deepEqual(c.ran, [
+    { line: "claude mcp remove --scope user edgedeck", cwd: undefined },
+    { line: "claude mcp remove --scope local edgedeck", cwd: "E:\\Mods\\Proj" },
+    { line: core.addLine("claude", NODE, FILE, ARGS), cwd: undefined },
+  ]);
+  const x = commands(["codex"]);
+  assert.ok((await core.connect({ id: "codex", name: "Codex", cli: true, connected: { user: false, here: false } }, x.run, NODE, FILE, undefined, ARGS)).ok);
+  assert.deepEqual(x.ran.map((r) => r.line), [core.addLine("codex", NODE, FILE, ARGS)], "nothing to remove first");
+
+  // Refusals, with nothing run: a plugin has it, connected twice, a %VARIABLE% path (the library's too), no command.
+  const r = commands(["claude"]);
+  const plugin = await core.connect({ id: "claude", name: "Claude Code", cli: true, connected: { user: false, here: false, plugin: "plugin:edge:edgedeck" } }, r.run, NODE, FILE);
+  assert.ok(!plugin.ok && /already connects EDGEdeck to Claude Code/.test(plugin.said) && /run every tool twice/.test(plugin.said));
+  const twice = await core.connect({ id: "claude", name: "Claude Code", cli: true, connected: { user: true, here: true, plugin: "plugin:edge:edgedeck" } }, r.run, NODE, FILE, "E:\\Mods\\Proj");
+  assert.ok(!twice.ok && /Nothing was changed/.test(twice.said));
+  assert.equal(twice.copy, "claude mcp remove --scope user edgedeck\nclaude mcp remove --scope local edgedeck", "two lines, no &&: PowerShell 5.1 refuses it");
+  const percent = await core.connect({ id: "codex", name: "Codex", cli: true, connected: { user: false, here: false } }, r.run, NODE, FILE, undefined, core.serverArgs("E:\\%MODS%\\Library"));
+  assert.ok(!percent.ok && /%VARIABLE%/.test(percent.said) && /%MODS%/.test(percent.said));
+  const none = await core.connect({ id: "claude", name: "Claude Code", cli: false, connected: { user: false, here: false } }, r.run, NODE, FILE);
+  assert.ok(!none.ok && /isn't on the PATH/.test(none.said));
+  assert.deepEqual(r.ran, [], "nothing was run for any of these");
+
+  // An add that fails after a remove says the assistant has none now.
+  const f = commands(["codex"], [/^codex mcp add/]);
+  const failed = await core.connect({ id: "codex", name: "Codex", cli: true, connected: { user: true, here: false } }, f.run, NODE, FILE);
+  assert.match(failed.said, /Codex didn't take the server: refused\. EDGEdeck's earlier registration \(for every session\) was removed before, so Codex has none now/);
+  console.log("connect an assistant: ok");
+})();
+
 // Loadouts: save the current set, change things, load it back.
 {
   const file = core.saveLoadout(lib, "smoke", "2.31");
