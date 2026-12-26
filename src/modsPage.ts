@@ -1,5 +1,5 @@
 // The mods page: the wide table from the design doc, in the editor area. Every mod with its
-// version, kinds and status in columns, a search box, status facets, the verbs across the top and
+// version, kinds and status in columns, a Filter box, status facets, the verbs across the top and
 // the library line at the bottom. The sidebar tree is the compact companion of this page.
 
 import * as vscode from "vscode";
@@ -153,6 +153,9 @@ const Icons: Record<string, string> = {
   export: '<path d="M8 10V2.5"/><path d="M5 5.5 8 2.5l3 3"/><path d="M2.5 9.5v4h11v-4"/>',
   import: '<path d="M8 2.5V10"/><path d="M5 7l3 3 3-3"/><path d="M2.5 9.5v4h11v-4"/>',
   fold: '<path d="M4.5 6.2 8 9.8l3.5-3.6"/>',
+  // The Filter's funnel (filled by CSS while a filter is on) and the one Clear, as $(clear-all).
+  filter: '<path d="M2 3h12L9.4 8.6v4.6l-2.8 1.3V8.6z"/>',
+  clearall: '<path d="M2 4h8M2 8h6M2 12h5"/><path d="M10 9.5l4 4M14 9.5l-4 4"/>',
 };
 const icon = (name: string) => `<svg viewBox="0 0 16 16" aria-hidden="true">${Icons[name]}</svg>`;
 
@@ -387,6 +390,10 @@ button.deploy.idle { background: transparent; color: var(--dim); border-color: v
 .filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
 input[type=search] { font: inherit; color: var(--fg); background: var(--vscode-input-background, transparent); border: 1px solid var(--vscode-input-border, var(--line)); padding: 5px 10px; min-width: 260px; }
 input[type=search]:focus { outline: none; border-color: var(--yellow); }
+input[type=search]::-webkit-search-cancel-button { display: none; }
+.funnel { display: inline-flex; color: var(--dim); } .funnel svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.funnel.on { color: var(--yellow); } .funnel.on svg { fill: currentColor; }
+.fstate { margin: 0 0 8px; color: var(--dim); font-size: 12px; overflow-wrap: anywhere; } .fstate b { color: var(--yellow); font-weight: 500; }
 .chip { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px; color: var(--dim); }
 .chip b { font-weight: 500; color: var(--fg); margin-left: 3px; } .chip.active { color: var(--yellow); border-color: var(--yellow); } .chip.active b { color: var(--yellow); }
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -508,7 +515,9 @@ ${d.project ? `<div class="projline"><span>The open project <b>${esc(d.project.n
 </div>
 ${d.viewing !== d.activeLoadout ? `<div class="editing">Editing the loadout <b>${esc(d.viewing)}</b>. The game, the sidebar and Deploy still use <b>${esc(d.activeLoadout)}</b>. Turning mods on or off here changes ${esc(d.viewing)} only; the order, sections and the library are shared.</div>` : ""}
 <div class="filters">
-  <input type="search" id="q" placeholder="Search name, version, kind or status" autocomplete="off">
+  <span class="funnel" id="funnel" title="Filter" aria-hidden="true">${icon("filter")}</span>
+  <input type="search" id="q" placeholder="Filter name, version, kind or status" aria-label="Filter" autocomplete="off">
+  <button class="ico" id="fclear" title="Clear the Filter" aria-label="Clear the Filter" hidden>${icon("clearall")}</button>
   ${chips}
   <span class="sep">|</span>
   <button class="chip" id="bysize" title="Biggest mods first, across every section">Largest first</button>
@@ -517,6 +526,7 @@ ${d.viewing !== d.activeLoadout ? `<div class="editing">Editing the loadout <b>$
   ${d.rows.length ? `<span class="colpick"><button id="cols" title="Show or hide columns">Columns</button><div class="colmenu" id="colmenu" hidden>${PageColumns.map((c) => `<label title="${esc(c.tip)}"><input type="checkbox" data-col="${c.id}" ${columnShown(c, d.columns) ? "checked" : ""}> ${esc(c.label)}</label>`).join("")}<div class="colnote">The box, the name and the buttons always show.</div></div></span>` : ""}
   <button data-msg='${msg({ action: "newSection" })}' title="A section of your own to group mods in">+ Section</button>
 </div>
+<div class="fstate" id="fstate" hidden></div>
 ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c, d.columns)).map((c) => `hide-${c.id}`).join(" ")}"><thead><tr><th class="chk" data-col="chk"></th><th class="sortable" data-col="name" tabindex="0" aria-sort="none" title="Sort by name">Mod<span class="arr"></span></th>${PageColumns.map((c) =>
     c.id === "status"
       ? `<th class="col-status sortable" data-col="status" tabindex="0" aria-sort="none" title="${esc(c.tip)}">Status${d.viewing !== d.activeLoadout ? ` <span class="stfor">in ${esc(d.activeLoadout)}</span>` : ""}<span class="arr"></span></th>`
@@ -543,6 +553,7 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
   if (!document.querySelector('.chip[data-facet="' + state.facet + '"]')) state.facet = "all";
   // A click on a heading sorts by it (pageColumns.ts): the column and the direction, or null for load order.
   const FIRST_DESC = ${JSON.stringify(SortFirstDesc)};
+  const FACETS = ${JSON.stringify(Object.fromEntries(FacetLabels))};
   const nextSort = ${nextSort.toString()};
   // The two sort chips of older versions kept flags of their own.
   if (state.bySize) state.sort = { col: "size", desc: true }; else if (state.byDate) state.sort = { col: "updated", desc: true };
@@ -603,7 +614,24 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
     }
     for (const h of document.querySelectorAll("tr.hint")) h.hidden = sorted() || filtering || folded.has(h.dataset.hintfor);
     for (const c of document.querySelectorAll(".chip[data-facet]")) c.classList.toggle("active", c.dataset.facet === state.facet);
-    const none = document.getElementById("none"); if (none) none.hidden = shown > 0;
+    // The Filter's whole state on a line above the rows (the words and the chip together), the funnel
+    // filled and the one Clear shown while either narrows the list; an empty list says what emptied it.
+    const said = [];
+    if (needle) said.push('the words "' + state.q.trim() + '"');
+    if (state.facet !== "all") said.push("only " + (FACETS[state.facet] || state.facet));
+    const fstate = document.getElementById("fstate");
+    if (fstate) {
+      fstate.hidden = !filtering;
+      fstate.replaceChildren();
+      if (filtering) {
+        const b = document.createElement("b"); b.textContent = said.join(" and ");
+        fstate.append("Filter: ", b, " · " + shown + " of " + rows.length + " mod" + (rows.length === 1 ? "" : "s") + " shown");
+      }
+    }
+    document.getElementById("funnel").classList.toggle("on", filtering);
+    document.getElementById("fclear").hidden = !filtering;
+    const none = document.getElementById("none");
+    if (none) { none.hidden = shown > 0; none.textContent = "No mod matches the Filter: " + said.join(" and ") + "."; }
     const upd = document.getElementById("updall");
     if (upd) {
       const n = toUpdate().length;
@@ -625,6 +653,8 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
   // Always the rows the button counted: the page may show another loadout than the active one.
   if (updall) updall.addEventListener("click", () => post({ action: "updateAll", ids: toUpdate() }));
   if (q) { q.value = state.q; q.addEventListener("input", () => { state.q = q.value; apply(); }); }
+  // The one Clear: the words and the chip together, back to the whole list.
+  document.getElementById("fclear").addEventListener("click", () => { state.q = ""; state.facet = "all"; if (q) { q.value = ""; q.focus(); } apply(); });
   for (const c of document.querySelectorAll(".chip[data-facet]")) c.addEventListener("click", () => { state.facet = c.dataset.facet; apply(); });
   // The chips are the headings' largest-first and newest-first sorts; a lit chip's click goes back to load order.
   const chipSort = (col) => sortBy(state.sort && state.sort.col === col && state.sort.desc ? null : { col, desc: true });

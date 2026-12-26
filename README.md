@@ -46,7 +46,7 @@ Then click the EDGEdeck icon in the activity bar and follow the **Set up** group
 | You do | EDGEdeck does |
 |---|---|
 | **Install it** | The Set up group in the Mods view walks through the rest: find the game (Steam's library list, GOG, Epic), Get REDbridge, sign in to Nexus, take the download links, import from Vortex. Each row is a button. |
-| **Open EDGEdeck** | The wide table: every mod with version, kinds, size and status in columns, a search box, status facets, a click on any heading to sort by it, the verbs across the top. For the bigger admin jobs; the sidebar is the compact companion. |
+| **Open EDGEdeck** | The wide table: every mod with version, kinds, size and status in columns, a Filter box, status facets, a click on any heading to sort by it, the verbs across the top. For the bigger admin jobs; the sidebar is the compact companion. |
 | **Get REDbridge** | Fetches the bridge that reads inside archives, and its .NET runtime if needed, into EDGEdeck's own folder. One click, nothing to configure. |
 | **Show conflicts** | One page with every conflict, who wins, and a "Let ... win" button that changes the order. The deploy toast opens it. |
 | **Add** a zip, 7z, rar, folder or Nexus link | Works out what kind of mod it is and where its files go. Asks only when it cannot tell. With EDGEdeck handling nxm links, the Mod manager download button on Nexus lands the file in the library. |
