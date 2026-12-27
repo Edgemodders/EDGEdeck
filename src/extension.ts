@@ -38,7 +38,7 @@ import { addMod, defaultLibraryPath, downloadsFolder, keepDownload, loadLibrary,
 import { activeLoadout, deleteLoadout, exportLoadout, findLoadout, importLoadout, listLoadouts, loadoutNameProblem, loadoutState, makeActive, newLoadout, readLoadout, renameLoadout, saveLoadout, setInLoadout, syncActiveLoadout } from "./loadouts";
 import { ModsView, type ModNode, type SetupStep } from "./modsView";
 import { registerWiki } from "./wiki";
-import { addLine, connect, findAssistants, SERVER, serverArgs, stateOf, type Assistant, type Run, type Runner } from "./connect";
+import { addLine, connect, findAssistants, SERVER, serverArgs, stateOf, titled, withCommands, type Assistant, type Run, type Runner } from "./connect";
 import { md5OfFile } from "./fileBytes";
 import { AlreadyUnderWay, single as singleBase, type SingleOptions } from "./single";
 import { DownloadCancelled, DownloadQueue, downloadsAtOnce, progressText, SpeedMeter } from "./downloads";
@@ -219,8 +219,10 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
   );
 
   reload();
-  // Once an assistant was connected: its copy of the server follows this version of the extension.
-  if (fs.existsSync(mcpServerFile())) setTimeout(() => mcpServerCopy(), 5000);
+  // Once an assistant was connected: its copy of the server follows this version of the extension. Never from an F5
+  // window or a test run, whose build would then run in the player's assistant (EDGEfab's b90ce1d, EDGEfx's pattern);
+  // Connect an Assistant puts it in place there only for a pick that uses it.
+  if (fs.existsSync(mcpServerFile()) && context.extensionMode === vscode.ExtensionMode.Production) setTimeout(() => mcpServerCopy(), 5000);
   return api;
 }
 
@@ -839,16 +841,17 @@ function serverRunner(): Promise<Runner> {
  * are in src/connect.ts. EDGEDECK_CONNECT_HOME points it at a scratch home folder, for tests.
  */
 async function mcpSetupCommand(): Promise<void> {
-  const file = mcpServerCopy();
-  if (!fs.existsSync(file)) {
+  if (!fs.existsSync(path.join(extensionRoot, "dist", "mcp.js"))) {
     void vscode.window.showErrorMessage("EDGEdeck: the MCP server file is missing. Reinstall EDGEdeck, then try again.");
     return;
   }
+  const file = mcpServerFile();
   const s = settings();
   const args = serverArgs(s.libraryPath, s.gamePath || undefined);
   const home = process.env.EDGEDECK_CONNECT_HOME || os.homedir();
   const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const [run, found] = await Promise.all([serverRunner(), findAssistants(home, shellRun, folder)]);
+  const shell = await withCommands(home, shellRun);
+  const [run, found] = await Promise.all([serverRunner(), findAssistants(home, shell, folder)]);
   const editorsNode = run.command === process.execPath;
   // VS Code's own chat starts the server registerMcp registers, only where it is on: EDGEkit turns it
   // off (chat.disableAIFeatures), and Claude Code never reads those registrations, so nothing more is claimed.
@@ -874,6 +877,13 @@ async function mcpSetupCommand(): Promise<void> {
   ];
   const picked = await vscode.window.showQuickPick(rows, { title: "EDGEdeck: Connect an Assistant (MCP)", placeHolder: inVsCode });
   if (!picked) return;
+  // Put in place only now, for the pick that uses it: an F5 window opening the list leaves the server the player's
+  // assistant runs as it is (EDGEfab's b90ce1d).
+  mcpServerCopy();
+  if (!fs.existsSync(file)) {
+    void vscode.window.showErrorMessage(`EDGEdeck: the MCP server could not be put at ${file}. The EDGEdeck log says why.`);
+    return;
+  }
   const node = editorsNode ? " It runs with VS Code's own Node, since Node 20 or later isn't on the PATH: connect again if VS Code moves." : "";
   if (picked.act === "reveal") {
     await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file));
@@ -892,7 +902,7 @@ async function mcpSetupCommand(): Promise<void> {
     void vscode.window.showInformationMessage(`Copied. Paste it in a terminal, then start a new ${a.name} session.${node}`);
     return;
   }
-  const result = await connect(a, shellRun, run, file, folder, args);
+  const result = await connect(a, shell, run, file, folder, args);
   if (result.removed.length) log.appendLine(`MCP: removed EDGEdeck's earlier registration with ${a.name} (${result.removed.join(", ")})`);
   log.appendLine(`MCP: ${result.said}`);
   if (result.ok) {
@@ -905,10 +915,10 @@ async function mcpSetupCommand(): Promise<void> {
       return;
     }
     // Connected twice: the modder's own entry is theirs to remove, so the line is only copied.
-    if ((await vscode.window.showWarningMessage(`EDGEdeck: ${result.said}`, "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(result.copy);
+    if ((await vscode.window.showWarningMessage(titled(result.said), "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(result.copy);
     return;
   }
-  const choice = await vscode.window.showWarningMessage(`EDGEdeck: ${result.said}`, "Copy the Command", "Show Log");
+  const choice = await vscode.window.showWarningMessage(titled(result.said), "Copy the Command", "Show Log");
   if (choice === "Copy the Command") await vscode.env.clipboard.writeText(line);
   else if (choice === "Show Log") log.show(true);
 }

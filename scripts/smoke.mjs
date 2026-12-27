@@ -1140,6 +1140,20 @@ await (async () => {
   const f = commands(["codex"], [/^codex mcp add/]);
   const failed = await core.connect({ id: "codex", name: "Codex", cli: true, connected: { user: true, here: false } }, f.run, NODE, FILE);
   assert.match(failed.said, /Codex didn't take the server: refused\. EDGEdeck's earlier registration \(for every session\) was removed before, so Codex has none now/);
+
+  // claude found where its installer put it when the PATH lacks it, and run by its full path; codex left alone.
+  const spot = core.spotsOf(home).claude[1];
+  write(spot, "@echo off");
+  const p = commands([`"${spot}"`]);
+  const shell = await core.withCommands(home, p.run);
+  assert.ok((await shell("claude --version")).ok, "found off the PATH");
+  await shell("codex mcp add edgedeck");
+  assert.deepEqual(p.ran.slice(-2).map((r) => r.line), [`"${spot}" --version`, "codex mcp add edgedeck"]);
+  assert.equal(await core.withCommands(home, commands(["claude", "codex"]).run).then((r) => typeof r), "function");
+
+  // The name once.
+  assert.equal(core.titled("EDGEdeck is connected to Codex."), "EDGEdeck is connected to Codex.");
+  assert.equal(core.titled("Codex didn't take the server."), "EDGEdeck: Codex didn't take the server.");
   console.log("connect an assistant: ok");
 })();
 
