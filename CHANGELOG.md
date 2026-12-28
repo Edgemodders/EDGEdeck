@@ -20,6 +20,7 @@ How to keep it:
 
 **Changed**
 
+- For other EDGE tools: EDGEdeck's API has `installRelease`, which adds a tool's own downloaded release (such as EDGEanim's app for the game) to the library and turns it on in place of its older version, and `releaseMod`, which says which version is in. A one-mod deploy (`deployMod`) now also takes out files that only an older version of the same mod had, so an update leaves nothing of the old one in the game
 - Turning a mod off and deploying no longer brings back a hand copy of it that EDGEdeck had replaced: the copy stays in the library's `backup` folder and the message says so. Only in the folders mods use; a file of the game's own still goes back, and **Undo deploy** still puts everything back
 - EDGEdeck's MCP server and command line (`@edgemodders/edgedeck-mcp` on npm), started without `--library`, use the library set in the extension's **Library path** setting in VS Code, so an assistant sees a library you moved; the same for the game folder without `--game` (https://github.com/Edgemodders/EDGEdeck/issues/20)
 - **Get the frameworks** offers the official release in place of a framework build of your own (on, with no version, not from Nexus): ticked, it goes in under the framework's real name with its version, on where your build was, and your build is kept, off, so update checks can follow the framework again

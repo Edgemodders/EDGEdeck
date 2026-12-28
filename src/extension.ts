@@ -18,7 +18,7 @@ import { DetailPanel } from "./detailPanel";
 import { activeFiles, findFomodRoot } from "./fomod";
 import { finishFomodAdd, fomodAddStep, prepareFomodAdd, reprepareFomodAdd, sameVersionStep, type PreparedFomod } from "./fomodAdd";
 import { openFomodInstaller } from "./fomodPanel";
-import { activateVersion, families, familyOf, renameFamily, familyUpdate, findSameVersion, type Family, settleNewVersion, familiesWithTwoOn, familyKey, versionFrom, cleanName } from "./families";
+import { activateVersion, families, familyOf, renameFamily, familyUpdate, findSameVersion, type Family, settleNewVersion, familiesWithTwoOn, familyKey, versionFrom, cleanName, toolReleaseFamily, toolReleaseKeys } from "./families";
 import { lineFile, lineName, lineOfFile, newestInLine, onlyLine, otherLineFiles, splitPage } from "./nexusLines";
 import { cleanChoices, hasFomod, PageColumnsKey } from "./pageColumns";
 import { childName, gatherGroups, groupOfFamily, groupToggle, pageGroups, setFamiliesOn, type PageGroup } from "./pageGroups";
@@ -264,6 +264,29 @@ export interface EDGEdeckApi {
   installMods(mods: InstallItem[], options?: { title?: string }): Promise<InstallResult>;
   /** For the EDGEmods extension (EDGEdeck#16, since 0.34.0): every EDGEmods release in the library. */
   edgemodsMods(): EdgemodsMod[];
+  /**
+   * For a tool's own release (EDGEanim's app for the game, asked for by REDcode and EDGEanim): adds the
+   * downloaded file (its SHA-256 checked by the caller) to the library and turns it on in place of its
+   * older version, which stays in the library, off. Does not deploy: call deployMod(id), which also takes
+   * out files only the older version had. The same version already there is turned on, not added again
+   * (`added` false). `key` names the family for every version (a REDnode app's id, such as "edgeanim";
+   * a zip of that app the player added by hand is found by it too). Undefined when cancelled.
+   */
+  installRelease?(item: ReleaseItem): Promise<{ id: string; version: string; added: boolean; replaced?: string } | undefined>;
+  /** The version of a tool's release that is on, else the newest in the library; undefined when there is none. */
+  releaseMod?(key: string): { id: string; version: string; on: boolean; deployed: boolean } | undefined;
+}
+
+/** installRelease's file: the downloaded release and what its maker knows of it. */
+export interface ReleaseItem {
+  /** The .zip (or a folder); EDGEdeck copies the files it needs into its library. */
+  file: string;
+  /** The same for every version, such as "edgeanim": the family. */
+  key: string;
+  name: string;
+  version: string;
+  /** The release's page, kept as the mod's source. */
+  page: string;
 }
 
 /**
@@ -382,7 +405,52 @@ const api: EDGEdeckApi = {
   },
   installMods: (mods, options) => installEdgemods(mods, options?.title),
   edgemodsMods: () => (library ? edgemodsMods(library, settings().gamePath) : []),
+  installRelease: (item) => installRelease(item),
+  releaseMod: (key) => {
+    const lib = needLibrary();
+    const fam = typeof key === "string" ? toolReleaseFamily(lib, key) : undefined;
+    if (!fam) return undefined;
+    const ids = new Set((readManifest(settings().gamePath)?.files ?? []).map((e) => e.mod));
+    return { id: fam.active.id, version: fam.active.version, on: fam.active.enabled, deployed: ids.has(fam.active.id) };
+  },
 };
+
+/**
+ * installRelease for other extensions: a tool's downloaded release into the library, on in place of its
+ * older version. The add runs as Add mod does (options asked, a FOMOD window when it has one), quietly.
+ */
+async function installRelease(item: ReleaseItem): Promise<{ id: string; version: string; added: boolean; replaced?: string } | undefined> {
+  const lib = needLibrary();
+  for (const f of ["file", "key", "name", "version", "page"] as const) if (typeof item?.[f] !== "string" || !item[f].trim()) throw new Error(`installRelease needs ${f}.`);
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(item.key)) throw new Error(`installRelease's key ${item.key} holds characters a family key cannot.`);
+  if (!fs.existsSync(item.file)) throw new Error(`installRelease: ${item.file} is not there.`);
+  const fam = toolReleaseFamily(lib, item.key);
+  const turnOn = (mod: ModInfo) => {
+    if (!mod.enabled || (fam && fam.active.id !== mod.id)) activateVersion(lib, mod);
+    if (!mod.enabled) {
+      mod.enabled = true;
+      saveMod(lib, mod);
+    }
+  };
+  const before = fam?.active;
+  const same = fam?.mods.find((m) => m.version === item.version);
+  if (same) {
+    turnOn(same);
+    log.appendLine(`${item.name} ${item.version}: already in the library, ${before?.id === same.id && before.enabled ? "on" : "turned on"}`);
+    refresh();
+    return { id: same.id, version: same.version, added: false, ...(before && before.id !== same.id ? { replaced: before.id } : {}) };
+  }
+  const mod = await addFrom(item.file, { name: fam?.name ?? item.name, version: item.version, source: { type: "github", path: item.page }, quiet: true, family: fam?.key });
+  if (!mod) return undefined;
+  if (!toolReleaseKeys(item.key).includes(familyKey(mod))) {
+    mod.family = `release:${item.key.toLowerCase()}`;
+    saveMod(lib, mod);
+  }
+  turnOn(mod);
+  log.appendLine(`${item.name} ${item.version}: added from ${item.page}${before ? `, on in place of ${before.version || "the earlier one"}` : ""}`);
+  refresh();
+  return { id: mod.id, version: mod.version, added: true, ...(before && before.id !== mod.id ? { replaced: before.id } : {}) };
+}
 
 /** One installMods call at a time: a second one while the first runs is refused, not queued. */
 let installingEdgemods = false;
@@ -3112,7 +3180,7 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
   const decisions = new Map<string, Decision>();
   progress.report({ message: "looking for files changed in the game folder" });
   await new Promise((res) => setTimeout(res, 0));
-  const scope = only && modDeployPaths(gamePath, plan(library, gamePath), only.id);
+  const scope = only && modDeployPaths(gamePath, plan(library, gamePath), only.id, library);
   // One question per changed file, and with more than one left, buttons that answer the rest too.
   const changed = detectChanges(gamePath).filter((c) => c.kind === "changed" && (!scope || scope.has(c.entry.path.toLowerCase())));
   for (let i = 0; i < changed.length; i++) {

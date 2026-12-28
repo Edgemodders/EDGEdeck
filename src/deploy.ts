@@ -5,6 +5,7 @@
 import fs from "./fsx";
 import * as path from "node:path";
 import { sameBytes } from "./fileBytes";
+import { familyKey } from "./families";
 import { isGameFolder } from "./game";
 import { inModFolder, moveFile, removeEmptied, takenOutFolder } from "./handPlaced";
 import { backupFolder, libraryFolder, sourcePath, type Library, type ModInfo } from "./library";
@@ -442,10 +443,15 @@ function cleanDirs(gamePath: string, manifest: Manifest): void {
 
 /**
  * The paths a deploy of one mod covers: the ones it has in the game now and the ones it wins in the
- * plan. A path where another mod wins over it is not among them; that mod's change waits.
+ * plan, and, given the library, the ones its other versions that are off still have in the game, so a
+ * new version's deploy takes out what only the old one had (EDGEanim's installRelease). A path where
+ * another mod wins over it is not among them; that mod's change waits.
  */
-export function modDeployPaths(gamePath: string, p: Plan, id: string): Set<string> {
-  const paths = new Set((readManifest(gamePath)?.files ?? []).filter((e) => e.mod === id).map((e) => key(e.path)));
+export function modDeployPaths(gamePath: string, p: Plan, id: string, lib?: Library): Set<string> {
+  const ids = new Set([id]);
+  const me = lib?.mods.find((m) => m.id === id);
+  if (lib && me) for (const m of lib.mods) if (m.id !== id && !m.enabled && familyKey(m) === familyKey(me)) ids.add(m.id);
+  const paths = new Set((readManifest(gamePath)?.files ?? []).filter((e) => ids.has(e.mod)).map((e) => key(e.path)));
   for (const d of p.desired) if (d.mod?.id === id) paths.add(key(d.rel));
   return paths;
 }
@@ -506,7 +512,7 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
   manifest.method = p.method;
   const result: DeployResult = { linked: 0, removed: 0, kept: 0, backedUp: 0, copiesKept: 0, method: manifest.method, skipped: [], changes: [], modsInGame: 0, lost: lostFiles(p) };
   const entries = new Map(manifest.files.map((e) => [key(e.path), e]));
-  const scope = only ? modDeployPaths(gamePath, p, only) : undefined;
+  const scope = only ? modDeployPaths(gamePath, p, only, lib) : undefined;
   const inScope = (rel: string) => !scope || scope.has(key(rel));
   const stale = p.stale.filter((e) => inScope(e.path) && !(scope && e.mod === Generated));
   const add = p.add.filter((d) => inScope(d.rel) && !(scope && d.content !== undefined));

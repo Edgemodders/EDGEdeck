@@ -474,6 +474,40 @@ console.log("changes: ok");
   console.log("deploy one mod: ok");
 }
 
+// A tool's release (EDGEdeckApi.installRelease, EDGEanim's app): versions of one REDnode app are one family, found by
+// its key whatever their source; a new version's one-mod deploy also takes out what only the old version had.
+{
+  const app = (dir, version, extra) => {
+    write(path.join(src, dir, "red4ext", "plugins", "REDnode", "apps", "edgeanim", "rednode-app.json"), JSON.stringify({ id: "edgeanim", name: "EDGEanim", version }));
+    write(path.join(src, dir, "red4ext", "plugins", "REDnode", "apps", "edgeanim", "main.js"), `// ${version}`);
+    write(path.join(src, dir, "red4ext", "plugins", "REDnode", "apps", "edgeanim", extra), extra);
+  };
+  app("rel-1", "0.1.0", "old.js");
+  app("rel-2", "0.2.0", "new.js");
+  // The first version as a player would have added it by hand: a file, under another name.
+  const v1 = core.addMod(lib, cls("rel-1", "edgeanim-0.1.0").placements, { name: "edgeanim-0.1.0", version: "0.1.0", source: { type: "file" } });
+  assert.equal(core.familyKey(v1), "rednode:edgeanim");
+  assert.equal(core.toolReleaseFamily(lib, "EDGEanim")?.active.id, v1.id, "found by its key, any case, any source");
+  assert.equal(core.toolReleaseFamily(lib, "other"), undefined);
+  core.deploy(lib, game, new Map(), undefined, undefined, v1.id);
+  const appDir = path.join(game, "red4ext", "plugins", "REDnode", "apps", "edgeanim");
+  assert.ok(fs.existsSync(path.join(appDir, "old.js")));
+  // The release comes in as GitHub's, takes the old one's place, and its own deploy settles the game.
+  const v2 = core.addMod(lib, cls("rel-2", "EDGEanim").placements, { name: "EDGEanim", version: "0.2.0", source: { type: "github", path: "https://github.com/Edgemodders/REDcode/releases/tag/edgeanim-v0.2.0" } });
+  assert.equal(core.settleNewVersion(lib, v2).replaced?.id, v1.id);
+  assert.ok(v2.enabled && !lib.mods.find((m) => m.id === v1.id).enabled);
+  const r = core.deploy(lib, game, new Map(), undefined, undefined, v2.id);
+  assert.ok(fs.existsSync(path.join(appDir, "new.js")), "the new version's own file is in");
+  assert.equal(fs.readFileSync(path.join(appDir, "main.js"), "utf8"), "// 0.2.0", "a shared file is the new version's");
+  assert.ok(!fs.existsSync(path.join(appDir, "old.js")), "a file only the old version had is out");
+  assert.ok(!core.readManifest(game).files.some((e) => e.mod === v1.id), "the manifest has nothing of the old version");
+  assert.equal(r.waiting ?? 0, core.plan(lib, game).add.length + core.plan(lib, game).stale.filter((e) => e.mod !== "edgedeck").length, "nothing else was deployed");
+  for (const m of [v1, v2]) core.removeMod(lib, lib.mods.find((x) => x.id === m.id));
+  core.deploy(lib, game);
+  assert.ok(!fs.existsSync(appDir));
+  console.log("a tool's release: ok");
+}
+
 // A project: its packed folder is the mod; packing again refreshes the library copy.
 {
   const proj = path.join(tmp, "proj");
