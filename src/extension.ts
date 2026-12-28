@@ -1489,6 +1489,7 @@ async function pageData() {
     viewing: pageLoadout,
     collapsed: globalState.get<string[]>(FoldedKey, []),
     columns: cleanChoices(globalState.get(PageColumnsKey)),
+    filter: globalState.get<{ q: string; facet: string }>(PageFilterKey),
     game: gameLabel(),
     library: library?.root ?? s.libraryPath,
     method: state.plan?.method ?? ("link" as const),
@@ -1628,6 +1629,10 @@ async function pageAction(m: PageMessage): Promise<void> {
     case "columns":
       // The page has already shown or hidden them; kept for next time, outside the library.
       await globalState.update(PageColumnsKey, cleanChoices(m.columns));
+      return;
+    case "filter":
+      // The page's Filter stays on until cleared, also when the page is closed: kept outside the library, no re-render.
+      if (m.filter && typeof m.filter.q === "string" && typeof m.filter.facet === "string") await globalState.update(PageFilterKey, { q: m.filter.q.slice(0, 200), facet: m.filter.facet });
       return;
     case "fold": {
       // Kept for next time; the page has already folded it, so no re-render.
@@ -1857,6 +1862,8 @@ function toggleGroup(group: PageGroup, loadout?: string): void {
 
 /** Sections folded shut on the mods page, by name. */
 const FoldedKey = "edgedeck.foldedSections";
+/** The EDGEdeck page's Filter, words and chip, as last left. */
+const PageFilterKey = "edgedeck.pageFilter";
 
 /** The Mods view's eye: true while it leaves out the mods that are off. */
 const HideOffKey = "edgedeck.hideOff";
