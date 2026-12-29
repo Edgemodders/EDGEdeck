@@ -435,8 +435,10 @@ async function installRelease(item: ReleaseItem): Promise<{ id: string; version:
   const before = fam?.active;
   const same = fam?.mods.find((m) => m.version === item.version);
   if (same) {
+    // Said as it was before: turnOn changes it (EDGEweb's run, 2026-12-29: "on" was written for a mod that was off).
+    const wasOn = same.enabled;
     turnOn(same);
-    log.appendLine(`${item.name} ${item.version}: already in the library, ${before?.id === same.id && before.enabled ? "on" : "turned on"}`);
+    log.appendLine(`${item.name} ${item.version}: already in the library, ${wasOn ? "on" : "turned on"}`);
     refresh();
     return { id: same.id, version: same.version, added: false, ...(before && before.id !== same.id ? { replaced: before.id } : {}) };
   }
