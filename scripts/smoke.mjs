@@ -1176,7 +1176,9 @@ await (async () => {
   // Claude Desktop: its entry with the library after the file, every other entry kept, the file as it was beside it.
   const before = fs.readFileSync(desktopFile, "utf8");
   const d = await core.connect(byId.desktop, none2.run, NODE, FILE, undefined, ARGS, STAMP);
-  assert.ok(d.ok && /Quit Claude Desktop/.test(d.said) && /list your mods/.test(d.said));
+  assert.ok(d.ok && /list your mods/.test(d.said));
+  assert.match(d.said, /^EDGEdeck is connected to Claude Desktop\. Quit Claude Desktop/, "the next step first: a folded notification shows one line");
+  assert.match(d.said, /kept beside it as claude_desktop_config\.json\.20261227120000\.edgedeck-backup\.$/);
   const written = JSON.parse(fs.readFileSync(desktopFile, "utf8"));
   assert.deepEqual(written.mcpServers.edgedeck, { command: "node", args: [FILE, ...ARGS] });
   assert.deepEqual(written.mcpServers.other, { command: "x" });

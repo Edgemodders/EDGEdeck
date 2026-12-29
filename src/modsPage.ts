@@ -104,6 +104,8 @@ export interface PageData {
   unknown?: { path: string; files: number }[];
   /** The player's choices from the Columns button (pageColumns.ts); a column not in them starts as its default. */
   columns: ColumnChoices;
+  /** The Filter as last left (words and chip): it stays on until cleared, also when the page is closed and opened again. */
+  filter?: { q: string; facet: string };
 }
 
 export interface PageMessage {
@@ -112,9 +114,11 @@ export interface PageMessage {
     | "sectionOn" | "newSection" | "renameSection" | "deleteSection" | "moveSection" | "pickSection" | "putIn" | "place" | "fold" | "sectionMoveMods" | "sectionRemoveMods"
     | "loadoutView" | "loadoutNew" | "loadoutRename" | "loadoutDelete" | "loadoutActivate" | "loadoutExport" | "loadoutImport"
     | "groupOn" | "groupMove" | "groupSection" | "groupNexus" | "groupCheck" | "groupRemove" | "placeGroup"
-    | "columns";
+    | "columns" | "filter";
   /** columns: every column's on or off, as the Columns list shows it. */
   columns?: ColumnChoices;
+  /** filter: the Filter's words and chip as they are now. */
+  filter?: { q: string; facet: string };
   /** The page group a group action is about. */
   group?: string;
   /** loadoutView: the loadout to show. */
@@ -416,6 +420,7 @@ button.ico svg { width: 15px; height: 15px; fill: none; stroke: currentColor; st
 tr:hover button.ico { color: var(--fg); }
 button.ico:hover, tr:hover button.ico:hover { color: var(--yellow); border-color: var(--yellow); } button.ico.danger:hover, tr:hover button.ico.danger:hover { color: var(--red); border-color: var(--red); }
 button.ico.blank { visibility: hidden; }
+button.ico[hidden] { display: none; }
 button.ico.upd { color: var(--yellow); }
 button:disabled { opacity: .4; cursor: default; }
 button.ico:disabled, tr:hover button.ico:disabled { color: var(--dim); opacity: .3; cursor: default; border-color: transparent; }
@@ -548,7 +553,9 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
     setTimeout(() => b.classList.remove('hit'), 100);
   }, true);
   const vscode = acquireVsCodeApi();
-  const state = Object.assign({ q: "", facet: "all", sort: null, widths: null }, vscode.getState() || {});
+  // The Filter as last left comes from the extension, so it is still on after the page was closed; the webview's own
+  // state (this page's last render) wins while the page stays open.
+  const state = Object.assign({ q: "", facet: "all", sort: null, widths: null }, ${JSON.stringify(d.filter ?? {}).replace(/</g, "\\u003c")}, vscode.getState() || {});
   // A filter whose chip is gone (its last mod solved or updated) would leave an empty table with no chip lit.
   if (!document.querySelector('.chip[data-facet="' + state.facet + '"]')) state.facet = "all";
   // A click on a heading sorts by it (pageColumns.ts): the column and the direction, or null for load order.
@@ -642,6 +649,22 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
         : filtering ? "None of the mods shown has an update waiting" : "No mod that is on has an update waiting";
     }
     vscode.setState(state);
+    keepFilter();
+  }
+  // The Filter is kept by the extension too, so closing the page does not clear it: at once for Clear and a chip, a
+  // moment after the last key while typing. Compared with what the extension holds, not with this page's first state,
+  // so a change a redraw or a close cut short is sent when the page is drawn again (EDGEweb's run, 2026-12-28).
+  const given = ${JSON.stringify(d.filter ?? { q: "", facet: "all" }).replace(/</g, "\\u003c")};
+  let keptFilter = JSON.stringify({ q: given.q, facet: given.facet }), keepTimer = 0;
+  function keepFilter(atOnce) {
+    clearTimeout(keepTimer);
+    const send = () => {
+      const now = JSON.stringify({ q: state.q, facet: state.facet });
+      if (now === keptFilter) return;
+      keptFilter = now;
+      post({ action: "filter", filter: { q: state.q, facet: state.facet } });
+    };
+    if (atOnce) send(); else keepTimer = setTimeout(send, 300);
   }
   // The rows Update all acts on: with a search or a filter, those it leaves showing that have an
   // update; without, those that are on (an update of a mod that is off changes nothing in the game).
@@ -654,8 +677,8 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
   if (updall) updall.addEventListener("click", () => post({ action: "updateAll", ids: toUpdate() }));
   if (q) { q.value = state.q; q.addEventListener("input", () => { state.q = q.value; apply(); }); }
   // The one Clear: the words and the chip together, back to the whole list.
-  document.getElementById("fclear").addEventListener("click", () => { state.q = ""; state.facet = "all"; if (q) { q.value = ""; q.focus(); } apply(); });
-  for (const c of document.querySelectorAll(".chip[data-facet]")) c.addEventListener("click", () => { state.facet = c.dataset.facet; apply(); });
+  document.getElementById("fclear").addEventListener("click", () => { state.q = ""; state.facet = "all"; if (q) { q.value = ""; q.focus(); } apply(); keepFilter(true); });
+  for (const c of document.querySelectorAll(".chip[data-facet]")) c.addEventListener("click", () => { state.facet = c.dataset.facet; apply(); keepFilter(true); });
   // The chips are the headings' largest-first and newest-first sorts; a lit chip's click goes back to load order.
   const chipSort = (col) => sortBy(state.sort && state.sort.col === col && state.sort.desc ? null : { col, desc: true });
   document.getElementById("bysize").addEventListener("click", () => chipSort("size"));
@@ -836,6 +859,8 @@ ${d.rows.length ? `<table class="mods ${PageColumns.filter((c) => !columnShown(c
   const lo = document.getElementById("loadout");
   if (lo) lo.addEventListener("change", () => post({ action: "loadoutView", loadout: lo.value }));
   apply();
+  // A change the last page did not get to send (closed or redrawn within the wait) goes now.
+  keepFilter(true);
 </script>
 </body></html>`;
 }

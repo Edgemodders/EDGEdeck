@@ -215,7 +215,8 @@ function writeEntryIn(a: Assistant, entry: Record<string, unknown>, copy: string
   fs.renameSync(temp, config);
   return {
     ok: true, line: copy, removed: had ? ['its earlier entry, replaced'] : [],
-    said: `EDGEdeck is connected to ${a.name}: its entry is in ${config}${backup ? `, and the file as it was is kept beside it (${path.basename(backup)})` : ''}. ${app.next}`,
+    // What to do next first: a folded notification shows one line (EDGEweb's run, 2026-12-29; EDGEhack's the same day).
+    said: `EDGEdeck is connected to ${a.name}. ${app.next} Its entry is in ${config}${backup ? `; the file as it was is kept beside it as ${path.basename(backup)}` : ''}.`,
   };
 }
 
