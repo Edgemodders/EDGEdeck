@@ -474,6 +474,29 @@ console.log("changes: ok");
   console.log("deploy one mod: ok");
 }
 
+// One deploy at a time for a game folder (EDGEmobile's report, 2026-12-28): a lock another running process holds makes
+// a deploy or an undo refuse and say who; a lock left by a process that is gone, or an hour old, is taken over.
+{
+  const lockFile = path.join(game, core.LockName);
+  const held = (pid, since = new Date().toISOString()) => fs.writeFileSync(lockFile, JSON.stringify({ pid, who: "another EDGEdeck", since }));
+  held(process.pid); // a process that runs: this one, as if another deploy of it were under way
+  assert.throws(() => core.deploy(lib, game), (e) => e instanceof core.DeployBusy && /another EDGEdeck/.test(e.message));
+  assert.throws(() => core.undo(lib, game), (e) => e instanceof core.DeployBusy, "undo waits too");
+  assert.ok(fs.existsSync(lockFile), "the holder's lock is left alone");
+  held(2147483646); // a process that does not run
+  core.deploy(lib, game);
+  assert.ok(!fs.existsSync(lockFile), "taken over, and gone after the deploy");
+  held(process.pid, new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString());
+  core.deploy(lib, game);
+  assert.ok(!fs.existsSync(lockFile), "a lock two hours old is taken over");
+  const release = core.takeGameLock(game);
+  assert.throws(() => core.takeGameLock(game), (e) => e instanceof core.DeployBusy);
+  release();
+  release();
+  assert.ok(!fs.existsSync(lockFile), "released, and safe to release twice");
+  console.log("one deploy at a time: ok");
+}
+
 // A project: its packed folder is the mod; packing again refreshes the library copy.
 {
   const proj = path.join(tmp, "proj");

@@ -107,6 +107,85 @@ function writeManifest(gamePath: string, manifest: Manifest): void {
   fs.writeFileSync(path.join(gamePath, ManifestName), JSON.stringify(manifest, null, 2) + "\n");
 }
 
+/**
+ * One deploy or undo at a time for a game folder, between every process that runs EDGEdeck (the extension, the
+ * command line, the MCP server, another library's EDGEdeck). Each reads the manifest at its start and writes it at its
+ * end, so two at once lost one's record (EDGEmobile's report through EDGEweb, 2026-12-28: a REDnode deploy that began
+ * before another session's ended wrote a manifest without that session's 97 files). The lock is a small file in the
+ * game folder, made with exclusive create; a lock whose process no longer runs, or older than an hour, is taken over.
+ */
+export const LockName = "edgedeck.deploying.json";
+
+export interface DeployLock {
+  pid: number;
+  /** Who is deploying, in words: "EDGEdeck in VS Code", "EDGEdeck's command line or assistant server". */
+  who: string;
+  since: string;
+}
+
+/** Another deploy holds the game folder; `holder` says who and since when. */
+export class DeployBusy extends Error {
+  constructor(public readonly holder: DeployLock) {
+    super(`Another deploy is under way in this game folder (${holder.who}, since ${new Date(holder.since).toLocaleTimeString()}). Try again when it has finished.`);
+    this.name = "DeployBusy";
+  }
+}
+
+let deployer = "EDGEdeck";
+/** Names this process in the lock, so another one can say who is deploying. */
+export function setDeployer(who: string): void {
+  deployer = who;
+}
+
+const running = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
+
+/** Takes the game folder's lock, or throws DeployBusy. Returns the release, which is safe to call twice. */
+export function takeGameLock(gamePath: string): () => void {
+  const file = path.join(gamePath, LockName);
+  for (let tries = 0; tries < 3; tries++) {
+    try {
+      const fd = fs.openSync(file, "wx");
+      const mine: DeployLock = { pid: process.pid, who: deployer, since: new Date().toISOString() };
+      try {
+        fs.writeSync(fd, JSON.stringify(mine));
+      } finally {
+        fs.closeSync(fd);
+      }
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        try {
+          const now = JSON.parse(fs.readFileSync(file, "utf8")) as DeployLock;
+          if (now.pid === mine.pid && now.since === mine.since) fs.rmSync(file, { force: true });
+        } catch {
+          // Gone already, or unreadable: nothing of ours to remove.
+        }
+      };
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      let held: DeployLock | undefined;
+      try {
+        held = JSON.parse(fs.readFileSync(file, "utf8")) as DeployLock;
+      } catch {
+        // Being written this moment, or left half written by a process that died: looked at again below.
+      }
+      const age = held ? Date.now() - Date.parse(held.since) : NaN;
+      if (held && typeof held.pid === "number" && running(held.pid) && age < 60 * 60 * 1000) throw new DeployBusy(held);
+      if (!held && tries === 0) continue; // A moment for a lock being written.
+      fs.rmSync(file, { force: true });
+    }
+  }
+  throw new Error(`EDGEdeck could not take ${file}. Another program may be holding it.`);
+}
+
 export function vortexManages(gamePath: string): boolean {
   return fs.existsSync(path.join(gamePath, VortexManifestName));
 }
@@ -471,11 +550,22 @@ function modlistFor(lib: Library, files: ManifestEntry[]): string {
  * counted in `waiting`, and the manifest stays a true record of the game folder.
  */
 export function deploy(lib: Library, gamePath: string, decisions: Map<string, Decision> = new Map(), progress?: (done: number, total: number) => void, gameVersion?: string, only?: string): DeployResult {
-  const steps = deploySteps(lib, gamePath, decisions, progress, gameVersion, only);
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
+  const release = lockedGame(gamePath);
+  try {
+    const steps = deploySteps(lib, gamePath, decisions, progress, gameVersion, only);
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return r.value;
+    }
+  } finally {
+    release();
   }
+}
+
+/** The lock, after the checks that say a folder is no game folder (so their words come first). */
+function lockedGame(gamePath: string): () => void {
+  if (vortexManages(gamePath) || !isGameFolder(gamePath)) return () => {};
+  return takeGameLock(gamePath);
 }
 
 /**
@@ -483,15 +573,20 @@ export function deploy(lib: Library, gamePath: string, decisions: Map<string, De
  * (the extension: a deploy of thousands of files is otherwise one block of seconds with nothing shown).
  */
 export async function deployAsync(lib: Library, gamePath: string, decisions: Map<string, Decision> = new Map(), progress?: (done: number, total: number) => void, gameVersion?: string, only?: string): Promise<DeployResult> {
-  const steps = deploySteps(lib, gamePath, decisions, progress, gameVersion, only);
-  let turn = Date.now();
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-    if (Date.now() - turn >= 50) {
-      await new Promise((res) => setImmediate(res));
-      turn = Date.now();
+  const release = lockedGame(gamePath);
+  try {
+    const steps = deploySteps(lib, gamePath, decisions, progress, gameVersion, only);
+    let turn = Date.now();
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return r.value;
+      if (Date.now() - turn >= 50) {
+        await new Promise((res) => setImmediate(res));
+        turn = Date.now();
+      }
     }
+  } finally {
+    release();
   }
 }
 
@@ -640,6 +735,16 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
  * mod went off), deletes the folders EDGEdeck created. `putBack` counts the files that went back.
  */
 export function undo(lib: Library, gamePath: string, force = false): { removed: number; putBack: number; skipped: string[] } {
+  if (!readManifest(gamePath)) return { removed: 0, putBack: 0, skipped: [] };
+  const release = takeGameLock(gamePath);
+  try {
+    return undoLocked(lib, gamePath, force);
+  } finally {
+    release();
+  }
+}
+
+function undoLocked(lib: Library, gamePath: string, force: boolean): { removed: number; putBack: number; skipped: string[] } {
   const manifest = readManifest(gamePath);
   if (!manifest) return { removed: 0, putBack: 0, skipped: [] };
   let putBack = 0;

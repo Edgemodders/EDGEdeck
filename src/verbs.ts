@@ -9,7 +9,7 @@ import { classify, rednodeManifest } from "./classifier";
 import { familyOf, renameFamily, settleNewVersion, versionFrom } from "./families";
 import { activeFiles, defaultChoices, findFomodRoot, resolveFomod, type FomodConfig, type StepChoice, type Warning } from "./fomod";
 import { finishFomodAdd, prepareFomodAdd } from "./fomodAdd";
-import { deploy, detectChanges, modStatus, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, undo, type Decision, type Lost } from "./deploy";
+import { deploy, detectChanges, modStatus, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, setDeployer, undo, type Decision, type Lost } from "./deploy";
 import { findSevenZip, removeTemp, unpackOrCopy } from "./extract";
 import { checkFrameworks, frameworkSummary } from "./frameworks";
 import { FolderListings, strays, unknownInGame } from "./handPlaced";
@@ -50,6 +50,7 @@ const DefaultGame = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Cyberpun
 /** Opens the library and settles the game folder the way the extension does: given, remembered, found, default. */
 /** Without --library or --game, the extension's own settings in VS Code are used when set (#20), as the extension does. */
 export function openSession(opts: { library?: string; game?: string; extensionRoot: string }): Session {
+  setDeployer("EDGEdeck's command line or assistant server");
   const libraryRoot = opts.library ?? vscodeSetting("edgedeck.libraryPath") ?? defaultLibraryPath();
   const lib = loadLibrary(libraryRoot, opts.game ?? "");
   const remembered = lib.info.gamePath && isGameFolder(lib.info.gamePath) ? lib.info.gamePath : undefined;

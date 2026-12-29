@@ -10,7 +10,7 @@ import * as vscode from "vscode";
 import { BridgeClient, compareVersions, findBridge, MinBridgeVersion } from "./bridgeClient";
 import { classify, rednodeManifest } from "./classifier";
 import { enabledArchives, findArchiveConflicts, type ArchiveConflictSummary, type ArchiveListing } from "./conflicts";
-import { deployAsync, deployMethod, detectChanges, modDeployPaths, modStatus, modsRemoved, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, undo, vortexManages, type Change, type Decision, type DeployResult, type PendingChange, type Plan } from "./deploy";
+import { deployAsync, deployMethod, detectChanges, modDeployPaths, modStatus, modsRemoved, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, setDeployer, undo, vortexManages, type Change, type Decision, type DeployResult, type PendingChange, type Plan } from "./deploy";
 import { ChangesPanel, type ChangesMessage } from "./changesPanel";
 import { dotnet10Root, installBridge, installDotnetRuntime, installedBridge, latestBridgeRelease, removeOlderBridges } from "./bridgeInstall";
 import { ConflictsPanel, type ConflictsMessage } from "./conflictsPanel";
@@ -84,6 +84,7 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
   storageDir = context.globalStorageUri.fsPath;
   extensionVersion = String((context.extension.packageJSON as { version?: string }).version ?? "0.0.0");
   testRun = context.extensionMode === vscode.ExtensionMode.Test;
+  setDeployer("EDGEdeck in VS Code");
   secrets = context.secrets;
   globalState = context.globalState;
   log = vscode.window.createOutputChannel("EDGEdeck");
