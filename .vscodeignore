@@ -16,6 +16,8 @@ CLAUDE.md
 README.md
 dist/uiTest.js
 dist/core.js
+# The command line needs dist/core.js, which the extension does not ship: it comes with the npm package (EDGEweb's run, 2026-12-30)
+bin/edgedeck.mjs
 .vscode-test/**
 dist/npm/**
 nexus/**

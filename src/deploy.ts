@@ -714,10 +714,17 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
     // A folder a hand copy made is not among EDGEdeck's own: it goes too once its files are out.
     if (result.copiesKept) removeEmptied(gamePath, result.changes.filter((c) => c.copyKept).map((c) => c.path));
 
+    // The record is saved along the way so a deploy killed partway can still be undone, but by the clock, not every
+    // 200 files: each save writes the whole record, so saving by count grew with the square of the files (EDGEweb's
+    // test 70: 12,000 files took 47 s from the command line).
+    let saved = Date.now();
     for (const d of add) {
       putIn(d);
       progress?.(++done, total);
-      if (done % 200 === 0) save();
+      if (Date.now() - saved >= 2000) {
+        save();
+        saved = Date.now();
+      }
       yield;
     }
   } catch (err) {

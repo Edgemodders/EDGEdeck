@@ -11,7 +11,6 @@ const Expected = [
   "ThirdPartyNotices.txt",
   "bin/7za.exe",
   "bin/edgedeck-mcp.mjs",
-  "bin/edgedeck.mjs",
   "images/activity.svg",
   "images/icon.png",
   "dist/extension.js",
