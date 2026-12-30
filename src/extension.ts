@@ -443,8 +443,22 @@ async function allSetupSteps(): Promise<(SetupStep & { done: boolean })[]> {
     { id: "nexus", label: "Sign in to Nexus Mods", detail: "For updates and downloads from the site", command: "edgedeck.nexusSignIn", done: signedIn },
     { id: "links", label: "Handle Nexus download links", detail: `Mod manager download buttons go to ${handler} now`, command: "edgedeck.nexusHandleLinks", done: handler === "EDGEdeck" },
     edgemodsLinksStep(),
-    { id: "vortex", label: "Import from Vortex", detail: `${state.vortexMods} mod${state.vortexMods === 1 ? "" : "s"} in Vortex, none in the library yet`, command: "edgedeck.importVortex", done: !state.vortexMods || !!library?.mods.some((m) => m.source.type === "vortex") },
+    vortexStep(),
   ];
+}
+
+function vortexStep(): SetupStep & { done: boolean } {
+  return { id: "vortex", label: "Import from Vortex", detail: `${state.vortexMods} mod${state.vortexMods === 1 ? "" : "s"} in Vortex, none in the library yet`, command: "edgedeck.importVortex", done: !state.vortexMods || !!library?.mods.some((m) => m.source.type === "vortex") };
+}
+
+/**
+ * The steps that hang on the library itself follow it at once: after an import from Vortex (EDGEweb's run, 2026-12-30:
+ * "Get the frameworks" and "Import from Vortex" stayed until a Refresh), an add or a remove. Only when one of them
+ * changed between done and not done, so a toggle costs two checks, not the whole list.
+ */
+function libraryStepsChanged(): boolean {
+  const hidden = new Set(globalState.get<string[]>(SetupHiddenKey, []));
+  return [frameworksStep(), vortexStep()].some((s) => !hidden.has(s.id) && state.setup.some((x) => x.id === s.id) === s.done);
 }
 
 /** Recomputes the steps to show; `full` re-reads the nxm handler from the registry. */
@@ -1037,6 +1051,7 @@ function refresh(): void {
   updateChanges();
   clearTimeout(scanTimer);
   scanTimer = setTimeout(() => void run(() => scanArchives(false)), 400);
+  if (libraryStepsChanged()) void run(() => refreshSetup());
 }
 
 /**
