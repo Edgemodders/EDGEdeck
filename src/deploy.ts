@@ -146,6 +146,20 @@ const running = (pid: number): boolean => {
   }
 };
 
+/**
+ * Throws DeployBusy when another process deploys into this game folder now, without taking the lock: for a question
+ * asked before a deploy or an undo, whose counts would otherwise be read halfway through the other's work.
+ */
+export function checkGameFree(gamePath: string): void {
+  let held: DeployLock;
+  try {
+    held = JSON.parse(fs.readFileSync(path.join(gamePath, LockName), "utf8")) as DeployLock;
+  } catch {
+    return;
+  }
+  if (typeof held.pid === "number" && running(held.pid) && Date.now() - Date.parse(held.since) < 60 * 60 * 1000) throw new DeployBusy(held);
+}
+
 /** Takes the game folder's lock, or throws DeployBusy. Returns the release, which is safe to call twice. */
 export function takeGameLock(gamePath: string): () => void {
   const file = path.join(gamePath, LockName);

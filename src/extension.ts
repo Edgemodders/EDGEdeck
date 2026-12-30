@@ -10,7 +10,7 @@ import * as vscode from "vscode";
 import { BridgeClient, compareVersions, findBridge, MinBridgeVersion } from "./bridgeClient";
 import { classify, rednodeManifest } from "./classifier";
 import { enabledArchives, findArchiveConflicts, type ArchiveConflictSummary, type ArchiveListing } from "./conflicts";
-import { deployAsync, deployMethod, detectChanges, modDeployPaths, modStatus, modsRemoved, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, setDeployer, undo, vortexManages, type Change, type Decision, type DeployResult, type PendingChange, type Plan } from "./deploy";
+import { deployAsync, deployMethod, detectChanges, modDeployPaths, modStatus, modsRemoved, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, setDeployer, checkGameFree, undo, vortexManages, type Change, type Decision, type DeployResult, type PendingChange, type Plan } from "./deploy";
 import { ChangesPanel, type ChangesMessage } from "./changesPanel";
 import { dotnet10Root, installBridge, installDotnetRuntime, installedBridge, latestBridgeRelease, removeOlderBridges } from "./bridgeInstall";
 import { ConflictsPanel, type ConflictsMessage } from "./conflictsPanel";
@@ -3078,6 +3078,8 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
   if (!library) return;
   const { gamePath } = settings();
   if (!(await gameClosed(turn === "off" ? "undeploying" : "deploying"))) return;
+  // Before the questions about changed files, which would see another process's deploy halfway (EDGEweb's test 70).
+  checkGameFree(gamePath);
   if (only && turn && only.enabled !== (turn === "on")) {
     only.enabled = turn === "on";
     saveMod(library, only);
@@ -3270,6 +3272,8 @@ async function undoCommandWork(): Promise<void> {
   if (!library) return;
   const { gamePath } = settings();
   if (!(await gameClosed("undoing the deploy"))) return;
+  // Before the question: its counts would be read halfway through another process's deploy (EDGEweb's test 70).
+  checkGameFree(gamePath);
   const manifest = readManifest(gamePath);
   if (!manifest) {
     void vscode.window.showInformationMessage("Nothing is deployed.");

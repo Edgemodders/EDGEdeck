@@ -483,7 +483,9 @@ console.log("changes: ok");
   assert.throws(() => core.deploy(lib, game), (e) => e instanceof core.DeployBusy && /another EDGEdeck/.test(e.message));
   assert.throws(() => core.undo(lib, game), (e) => e instanceof core.DeployBusy, "undo waits too");
   assert.ok(fs.existsSync(lockFile), "the holder's lock is left alone");
+  assert.throws(() => core.checkGameFree(game), (e) => e instanceof core.DeployBusy, "said before any question");
   held(2147483646); // a process that does not run
+  core.checkGameFree(game);
   core.deploy(lib, game);
   assert.ok(!fs.existsSync(lockFile), "taken over, and gone after the deploy");
   held(process.pid, new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString());

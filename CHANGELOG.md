@@ -32,7 +32,7 @@ How to keep it:
 
 **Fixed**
 
-- Two deploys into one game folder at the same time (from the extension, the command line, an assistant, or another library) could lose one's record of the files it put in, so EDGEdeck afterwards called its own files "not from EDGEdeck". Now one deploy or Undo deploy runs at a time: a second one says another deploy is under way, and by whom
+- Two deploys into one game folder at the same time (from the extension, the command line, an assistant, or another library) could lose one's record of the files it put in, so EDGEdeck afterwards called its own files "not from EDGEdeck". Now one deploy or Undo deploy runs at a time: a second one says another deploy is under way, and by whom, before it asks anything
 - `edgedeck add` on the command line (and `edgedeck_add` for assistants) reads the version from the file or folder name, as the extension does (`REDnode-0.98.1` is version 0.98.1); before, a mod added there had no version unless it was a REDnode package
 - A deploy stopped partway (a file in use) now records the files it already put in, so Undo deploy and the next deploy take them out instead of treating them as files placed by hand
 - A deploy of thousands of files is faster
