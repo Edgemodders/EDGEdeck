@@ -13,6 +13,23 @@ How to keep it:
 
 ## Unreleased
 
+## 0.37.1 (2026-12-30)
+
+<!-- nexus
+New: A Filter in the Mods view and on the EDGEdeck page narrows the list as you type, until you clear it
+New: Files in the game that EDGEdeck did not put there are shown, with Take out to move them into the library
+Changed: Get the frameworks offers the official releases in place of your own framework builds
+Changed: Update offers and Update all count only mods that are on
+Changed: Turning a mod off keeps the hand copy it had replaced in the library instead of putting it back
+Changed: Deploy shows its progress as soon as you click
+Changed: Connect an Assistant has a row for each assistant found on the PC
+Fixed: Two deploys at once no longer lose one's record: one deploy or Undo runs at a time per game folder
+Fixed: A deploy of thousands of files is several times faster
+Fixed: The Set up steps update at once after Import from Vortex
+Fixed: A deploy stopped partway records what it put in, so it can still be undone
+Fixed: VS Code no longer stalls at start with a large Vortex mods folder
+-->
+
 **New**
 
 - **Filter...** (the funnel) in the Mods view's title bar narrows the list as you type, by words in a mod's name or a file's path, every word needed, keeping sections, page groups and folders; it stays on, said above the list, until **Clear the Filter**, as in every EDGE tool's side bar. **Switch loadout** and **Refresh** moved from the title bar into its `...` menu, which stays in reach with the filter's buttons at the side bar's usual width. Mods, folders and sections you opened or folded stay that way after a filter or the eye hid them, and a row you fold while a filter is on stays folded
