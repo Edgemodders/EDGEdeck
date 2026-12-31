@@ -33,16 +33,25 @@ export interface ModArchiveInfo {
 /** The oldest bridge with archive.openMod. */
 export const MinBridgeVersion = "0.4.0";
 
+/** How long EDGEdeck's REDbridge may sit without a call before it is ended: an idle one holds about 1 GB, one per editor window. */
+export const BridgeIdleMs = 5 * 60_000;
+
 export class BridgeClient {
   private process: ChildProcess | undefined;
   private connection: MessageConnection | undefined;
+  private calls = 0;
+  private idle: NodeJS.Timeout | undefined;
   readonly log: string[] = [];
+  /** Called after the bridge was ended for being idle; `running` is false then, and the owner starts a new one when needed. */
+  onIdle: (() => void) | undefined;
 
   readonly dotnetRoot: string | undefined;
 
+  /** `idleMs` ends the process after that long without a call (0: never), which also lets go of the archives it read. */
   constructor(
     readonly exe: string,
     dotnetRoot?: string,
+    readonly idleMs = 0,
   ) {
     this.dotnetRoot = dotnetRoot || defaultDotnetRoot();
   }
@@ -70,6 +79,7 @@ export class BridgeClient {
    * when Windows lets go of the archives it had open.
    */
   stop(waitMs = 5000): Promise<void> {
+    clearTimeout(this.idle);
     this.dispose();
     const child = this.process;
     this.process = undefined;
@@ -90,9 +100,28 @@ export class BridgeClient {
     this.connection = undefined;
   }
 
-  private call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-    if (!this.connection) return Promise.reject(new Error("The bridge is not running."));
-    return this.connection.sendRequest<T>(method, params);
+  private async call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    if (!this.connection) throw new Error("The bridge is not running.");
+    this.calls++;
+    clearTimeout(this.idle);
+    try {
+      return await this.connection.sendRequest<T>(method, params);
+    } finally {
+      this.calls--;
+      this.rest();
+    }
+  }
+
+  /** Counts the idle time from now; a call under way keeps the bridge. */
+  private rest(): void {
+    clearTimeout(this.idle);
+    if (!this.idleMs || this.calls > 0 || !this.running) return;
+    this.idle = setTimeout(() => {
+      if (this.calls > 0 || !this.running) return;
+      void this.stop();
+      this.onIdle?.();
+    }, this.idleMs);
+    this.idle.unref?.();
   }
 
   info(): Promise<BridgeInfo> {

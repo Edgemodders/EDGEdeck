@@ -1558,6 +1558,27 @@ console.log("undo: ok");
       console.log("bridge openMod: no sample archive found, skipped");
       await b.stop();
     }
+    // Idle: ended after idleMs without a call (onIdle told), a call under way keeps it, and stop() clears the timer.
+    const idle = new core.BridgeClient(exe, undefined, 1500);
+    let told = 0;
+    idle.onIdle = () => told++;
+    idle.start();
+    await idle.info();
+    await new Promise((r) => setTimeout(r, 800));
+    await idle.info();
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.ok(idle.running, "a call restarts the idle time");
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.ok(!idle.running && told === 1, "ended after the idle time");
+    await assert.rejects(idle.info(), /not running/);
+    const kept = new core.BridgeClient(exe, undefined, 1000);
+    kept.onIdle = () => told++;
+    kept.start();
+    await kept.info();
+    await kept.stop();
+    await new Promise((r) => setTimeout(r, 1300));
+    assert.equal(told, 1, "stop() clears the idle timer");
+    console.log("bridge idle stop: ok");
   } else {
     console.log("bridge: not found, skipped");
   }

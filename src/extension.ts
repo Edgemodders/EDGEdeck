@@ -7,7 +7,7 @@ import fs from "./fsx";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { BridgeClient, compareVersions, findBridge, MinBridgeVersion } from "./bridgeClient";
+import { BridgeClient, BridgeIdleMs, compareVersions, findBridge, MinBridgeVersion } from "./bridgeClient";
 import { classify, rednodeManifest } from "./classifier";
 import { enabledArchives, findArchiveConflicts, type ArchiveConflictSummary, type ArchiveListing } from "./conflicts";
 import { deployAsync, deployMethod, detectChanges, modDeployPaths, modStatus, modsRemoved, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, setDeployer, checkGameFree, undo, vortexManages, type Change, type Decision, type DeployResult, type PendingChange, type Plan } from "./deploy";
@@ -1313,18 +1313,23 @@ async function ensureBridge(): Promise<BridgeClient> {
   if (bridge?.running) return bridge;
   if (bridgeHeld) throw new Error("REDbridge waits while EDGEdeck changes files; try again in a moment.");
   if (!bridgeExe) throw new Error("This needs REDbridge. Run EDGEdeck: Get REDbridge.");
-  bridge = new BridgeClient(bridgeExe, settings().dotnetRoot);
-  bridge.start();
-  const info = await bridge.info();
+  const started = new BridgeClient(bridgeExe, settings().dotnetRoot, BridgeIdleMs);
+  bridge = started;
+  started.onIdle = () => {
+    log.appendLine(`REDbridge was idle for ${BridgeIdleMs / 60_000} minutes and was ended to free its memory; the next archive read starts it again`);
+    if (bridge === started) bridge = undefined;
+  };
+  started.start();
+  const info = await started.info();
   log.appendLine(`REDbridge ${info.version} (WolvenKit ${info.wolvenKit}) at ${bridgeExe}`);
   state.bridgeInfo = `REDbridge ${info.version} (WolvenKit ${info.wolvenKit})`;
   if (compareVersions(info.version, MinBridgeVersion) < 0) {
-    void bridge.stop();
-    bridge = undefined;
+    void started.stop();
+    if (bridge === started) bridge = undefined;
     bridgeExe = "";
     throw new Error(`REDbridge ${info.version} is older than ${MinBridgeVersion}, which added archive.openMod. Run npm run update in the REDbridge folder.`);
   }
-  return bridge;
+  return started;
 }
 
 /** The resources inside a mod archive, hash to game path, read through REDbridge and kept until the file changes. */
