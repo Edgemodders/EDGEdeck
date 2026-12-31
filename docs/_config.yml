@@ -33,5 +33,7 @@ nav:
     url: /testing.html
   - title: Linux plan
     url: /linux-plan.html
+  - title: Parts plan
+    url: /leave-out-plan.html
   - title: Dev setup
     url: /dev-setup.html
