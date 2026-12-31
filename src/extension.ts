@@ -952,11 +952,15 @@ async function mcpSetupCommand(): Promise<void> {
         ? "Every tool runs twice. Pick it for the line that removes EDGEdeck's own entry, leaving the plugin's."
         : a.connected.plugin
           ? `Nothing to do: the plugin brings EDGEdeck's tools to ${a.name}. A second registration would run every tool twice.`
-          : `Registers EDGEdeck for every ${a.name} session, with your library, replacing an older registration. Then start a new ${a.name} session.`,
+          : a.config
+            ? `Writes EDGEdeck's entry, with your library, into ${a.config}, after keeping a copy of the file beside it. Every other entry stays.`
+            : `Registers EDGEdeck for every ${a.name} session, with your library, replacing an older registration. Then start a new ${a.name} session.`,
       act: "connect",
       who: a,
     })),
-    ...found.filter((a) => !a.connected.plugin).map((a): Row => ({ label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", act: "copy", who: a })),
+    ...found.filter((a) => !a.connected.plugin).map((a): Row => a.config
+      ? { label: `$(json) Copy the ${a.name} entry`, description: "to add it yourself", detail: `The same entry, to paste into ${path.basename(a.config)}.`, act: "copy", who: a }
+      : { label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", act: "copy", who: a }),
     { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server entry for a client's MCP settings file.", act: "json" },
     { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later and --library <folder>.", act: "reveal" },
   ];
@@ -981,10 +985,10 @@ async function mcpSetupCommand(): Promise<void> {
   }
   const a = picked.who!;
   const line = addLine(a.id, run, file, args);
-  log.appendLine(`MCP: ${line}`);
+  log.appendLine(a.config ? `MCP: EDGEdeck's entry for ${a.config}` : `MCP: ${line}`);
   if (picked.act === "copy") {
     await vscode.env.clipboard.writeText(line);
-    void vscode.window.showInformationMessage(`Copied. Paste it in a terminal, then start a new ${a.name} session.${node}`);
+    void vscode.window.showInformationMessage(a.config ? `Copied. Add it to ${a.config}, then start ${a.name} again.${node}` : `Copied. Paste it in a terminal, then start a new ${a.name} session.${node}`);
     return;
   }
   const result = await connect(a, shell, run, file, folder, args);
@@ -1003,8 +1007,9 @@ async function mcpSetupCommand(): Promise<void> {
     if ((await vscode.window.showWarningMessage(titled(result.said), "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(result.copy);
     return;
   }
-  const choice = await vscode.window.showWarningMessage(titled(result.said), "Copy the Command", "Show Log");
-  if (choice === "Copy the Command") await vscode.env.clipboard.writeText(line);
+  const copyIt = a.config ? "Copy the Entry" : "Copy the Command";
+  const choice = await vscode.window.showWarningMessage(titled(result.said), copyIt, "Show Log");
+  if (choice === copyIt) await vscode.env.clipboard.writeText(result.copy ?? line);
   else if (choice === "Show Log") log.show(true);
 }
 

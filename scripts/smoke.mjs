@@ -1213,6 +1213,63 @@ await (async () => {
   // The name once.
   assert.equal(core.titled("EDGEdeck is connected to Codex."), "EDGEdeck is connected to Codex.");
   assert.equal(core.titled("Codex didn't take the server."), "EDGEdeck: Codex didn't take the server.");
+
+  // The five apps, found by their settings folder alone, each written into its own file after a backup.
+  const apps = fs.mkdtempSync(path.join(tmp, "connect-apps-"));
+  const none2 = commands([]);
+  assert.deepEqual(await core.findAssistants(apps, none2.run), [], "no folders, no apps");
+  const desktopFile = path.join(apps, "AppData", "Roaming", "Claude", "claude_desktop_config.json");
+  write(desktopFile, { mcpServers: { other: { command: "x" } }, theme: "dark" });
+  fs.mkdirSync(path.join(apps, ".gemini"));
+  write(path.join(apps, ".cursor", "mcp.json"), "{ // a comment\n \"mcpServers\": {} }");
+  write(path.join(apps, ".codeium", "windsurf", "mcp_config.json"), { mcpServers: [] });
+  write(path.join(apps, ".config", "opencode", "opencode.jsonc"), { mcp: {} });
+  const found = await core.findAssistants(apps, none2.run);
+  assert.deepEqual(found.map((a) => a.id), ["desktop", "gemini", "cursor", "windsurf", "opencode"]);
+  assert.ok(found.every((a) => a.cli && core.stateOf(a) === ""), "found, not connected");
+  assert.ok(found.find((a) => a.id === "opencode").config.endsWith("opencode.jsonc"), "OpenCode's .jsonc when there is no .json");
+  assert.ok(none2.ran.every((r) => /^(claude|codex) --version$/.test(r.line)), "no app's command is run");
+  const byId = Object.fromEntries(found.map((a) => [a.id, a]));
+  const STAMP = "20261227120000";
+
+  // Claude Desktop: its entry with the library after the file, every other entry kept, the file as it was beside it.
+  const before = fs.readFileSync(desktopFile, "utf8");
+  const d = await core.connect(byId.desktop, none2.run, NODE, FILE, undefined, ARGS, STAMP);
+  assert.ok(d.ok && /list your mods/.test(d.said));
+  assert.match(d.said, /^EDGEdeck is connected to Claude Desktop\. Quit Claude Desktop/, "the next step first: a folded notification shows one line");
+  assert.match(d.said, /kept beside it as claude_desktop_config\.json\.20261227120000\.edgedeck-backup\.$/);
+  const written = JSON.parse(fs.readFileSync(desktopFile, "utf8"));
+  assert.deepEqual(written.mcpServers.edgedeck, { command: "node", args: [FILE, ...ARGS] });
+  assert.deepEqual(written.mcpServers.other, { command: "x" });
+  assert.equal(written.theme, "dark");
+  assert.equal(fs.readFileSync(`${desktopFile}.${STAMP}.edgedeck-backup`, "utf8"), before, "the backup is the file as it was");
+  assert.equal(core.stateOf((await core.findAssistants(apps, none2.run)).find((a) => a.id === "desktop")), "connected");
+  // Gemini CLI: no file yet, made without a backup; the editor's binary carries its env.
+  const g = await core.connect(byId.gemini, none2.run, { command: "C:\\Code\\Code.exe", env: { ELECTRON_RUN_AS_NODE: "1" } }, FILE, undefined, ARGS, STAMP);
+  assert.ok(g.ok && !/kept beside it/.test(g.said));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(apps, ".gemini", "settings.json"), "utf8")).mcpServers.edgedeck, { command: "C:\\Code\\Code.exe", args: [FILE, ...ARGS], env: { ELECTRON_RUN_AS_NODE: "1" } });
+  // Cursor (comments) and Windsurf (a list where servers go) are left untouched, with the entry to copy.
+  const cursorText = fs.readFileSync(byId.cursor.config, "utf8");
+  const cu = await core.connect(byId.cursor, none2.run, NODE, FILE, undefined, ARGS, STAMP);
+  assert.ok(!cu.ok && /not plain JSON/.test(cu.said) && cu.copy.includes('"edgedeck"'));
+  assert.equal(fs.readFileSync(byId.cursor.config, "utf8"), cursorText);
+  const ws = await core.connect(byId.windsurf, none2.run, NODE, FILE, undefined, ARGS, STAMP);
+  assert.ok(!ws.ok && /in a shape EDGEdeck does not know/.test(ws.said));
+  assert.ok(!fs.readdirSync(path.dirname(byId.windsurf.config)).some((f) => /backup|\.tmp$/.test(f)), "no backup or temp file left for an untouched file");
+  // OpenCode: the command as a list, the library in it too.
+  assert.ok((await core.connect(byId.opencode, none2.run, NODE, FILE, undefined, ARGS, STAMP)).ok);
+  assert.deepEqual(JSON.parse(fs.readFileSync(byId.opencode.config, "utf8")).mcp.edgedeck, { type: "local", command: ["node", FILE, ...ARGS], enabled: true });
+  assert.match(core.addLine("opencode", NODE, FILE, ARGS), /"mcp": \{\s+"edgedeck": \{\s+"type": "local"/);
+  // A %VARIABLE% in a path is refused before anything is written.
+  const pct = await core.connect(byId.gemini, none2.run, NODE, FILE, undefined, core.serverArgs("%MODS%\\Library"), STAMP);
+  assert.ok(!pct.ok && /%MODS%/.test(pct.said) && pct.copy);
+  // A file that cannot be written (a folder in its place) stays as it was, with no temp file or backup left.
+  const blocked = { ...byId.gemini, config: path.join(apps, ".gemini", "blocked.json") };
+  fs.mkdirSync(blocked.config);
+  write(path.join(blocked.config, "x"), "x");
+  const bl = await core.connect(blocked, none2.run, NODE, FILE, undefined, ARGS, STAMP);
+  assert.ok(!bl.ok && /was not changed/.test(bl.said) && bl.copy);
+  assert.ok(!fs.readdirSync(path.join(apps, ".gemini")).some((f) => /blocked\.json\.(.*backup|.*\.tmp)$/.test(f)), "no temp file or backup left");
   console.log("connect an assistant: ok");
 })();
 
