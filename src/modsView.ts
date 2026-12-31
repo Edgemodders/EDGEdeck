@@ -10,7 +10,7 @@ import { frameworkDetail, frameworkSummary, type FrameworkCheck } from "./framew
 import { modFolder, type Library, type ModInfo } from "./library";
 import { childName, type PageGroup } from "./pageGroups";
 import { sectionsOf } from "./sections";
-import { formatBytes, modSize } from "./sizes";
+import { filesText, formatBytes, modSize } from "./sizes";
 import { filterMod } from "./viewFilter";
 
 /** One thing EDGEdeck needs or can use that is not in place yet; the row is a button for it. */
@@ -310,7 +310,7 @@ export class ModsView implements vscode.TreeDataProvider<ModNode> {
     item.tooltip = new vscode.MarkdownString(
       [
         `**${mod.name}** ${mod.version}${others > 1 ? ` (${others} versions in the library)` : ""}`,
-        `${mod.kinds.join(", ")} · ${mod.files.length} files · ${size} in the library`,
+        `${mod.kinds.join(", ")} · ${filesText(mod.files.length)} · ${size} in the library`,
         `Added ${new Date(mod.added).toLocaleString()}`,
         mod.source.type === "edgemods" ? `From EDGEmods (${mod.source.edgemodsId})` : mod.source.type === "github" ? `From its GitHub release${mod.source.modId ? ` (Nexus mod ${mod.source.modId})` : ""}` : mod.source.type === "nexus" || mod.source.modId ? `Nexus mod ${mod.source.modId}${mod.nexus?.author ? ` by ${mod.nexus.author}` : ""}${mod.nexus?.checked ? ` · checked ${mod.nexus.checked.slice(0, 10)}` : ""}` : mod.source.type === "vortex" ? "Imported from Vortex" : mod.source.type === "project" ? `REDcode project ${mod.source.path ?? ""}` : mod.source.path ? `From ${mod.source.path}` : "",
         status ? `Status: ${status}` : "",

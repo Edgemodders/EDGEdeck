@@ -21,7 +21,7 @@ import { modPageUrl } from "./nexus";
 import { vscodeSetting } from "./vscodeSettings";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
 import { loadRequirements, saveRequirements, walkRequirements, walkSummary, walkText } from "./requirements";
-import { formatBytes, librarySize, modSize } from "./sizes";
+import { filesText, formatBytes, librarySize, modSize } from "./sizes";
 import { importFromVortex, listVortexMods } from "./vortex";
 
 /** Projects whose files lost to another mod, in words: the game is not running the build just packed. */
@@ -110,7 +110,7 @@ function addFomod(s: Session, source: string, isFile: boolean, name: string | un
   }
   const { mod, unplaced, replaced, older } = finishFomodAdd(lib, p, choices, { from });
   const note = p.target ? "; it replaces the files of the same version" : replaced ? `; a new version of ${replaced.name} ${replaced.version}, which is off now` : older ? `; older than ${older.version}, so it is off` : "";
-  return { data: { added: { id: mod.id, name: mod.name, version: mod.version, kinds: mod.kinds, files: mod.files.length, enabled: mod.enabled }, replaced: replaced?.id, unplaced }, text: `added ${mod.id} from its installer (${mod.files.length} files, ${mod.kinds.join(", ")})${note}; ${mod.enabled ? "it is on, " : ""}deploy to put it in the game${unplaced.length ? `; not placed: ${unplaced.join(", ")}` : ""}` };
+  return { data: { added: { id: mod.id, name: mod.name, version: mod.version, kinds: mod.kinds, files: mod.files.length, enabled: mod.enabled }, replaced: replaced?.id, unplaced }, text: `added ${mod.id} from its installer (${filesText(mod.files.length)}, ${mod.kinds.join(", ")})${note}; ${mod.enabled ? "it is on, " : ""}deploy to put it in the game${unplaced.length ? `; not placed: ${unplaced.join(", ")}` : ""}` };
 }
 
 export const verbs = {
@@ -129,7 +129,7 @@ export const verbs = {
     const stray = p ? strays(lib, manifest, new FolderListings(game)) : [];
     const unknown = p ? unknownInGame(lib, game, manifest) : [];
     const notFromEdgedeck = { mods: stray.map((x) => ({ family: x.key, name: x.name, on: x.on, files: x.files.length })), other: unknown.map((u) => ({ path: u.path, files: u.files.length })) };
-    const strayLine = stray.length || unknown.length ? `\nin the game, not from EDGEdeck: ${[...stray.map((x) => `${x.name} (${x.files.length} files${x.on ? ", on" : ", off"})`), ...unknown.map((u) => `${u.path} (${u.files.length} files)`)].join(", ")}` : "";
+    const strayLine = stray.length || unknown.length ? `\nin the game, not from EDGEdeck: ${[...stray.map((x) => `${x.name} (${filesText(x.files.length)}${x.on ? ", on" : ", off"})`), ...unknown.map((u) => `${u.path} (${filesText(u.files.length)})`)].join(", ")}` : "";
     const text =
       (sorted.map((r) => `${r.enabled ? "[x]" : "[ ]"} ${r.id.padEnd(28)} ${(r.version || "").padEnd(8)} ${formatBytes(r.bytes).padStart(8)}  ${r.kinds.join(",").padEnd(22)} ${r.status}`).join("\n") || "no mods") +
       `\n${formatBytes(sizes.mods)} in mods, ${formatBytes(sizes.downloads)} in kept downloads${sizes.backups ? `, ${formatBytes(sizes.backups)} in deploy backups` : ""}${fwLine}${strayLine}`;
@@ -159,7 +159,7 @@ export const verbs = {
       files: mod.files.map((f) => ({ path: f, bytes: sizes.files.get(f) ?? 0 })),
       conflicts,
     };
-    const text = `${mod.name} ${mod.version} [${mod.kinds.join(" ")}] ${mod.enabled ? "on" : "off"}${status ? `, ${status}` : ""}; ${mod.files.length} files, ${formatBytes(sizes.total)}${conflicts.length ? `; ${conflicts.length} conflicts` : ""}\n${mod.files.join("\n")}`;
+    const text = `${mod.name} ${mod.version} [${mod.kinds.join(" ")}] ${mod.enabled ? "on" : "off"}${status ? `, ${status}` : ""}; ${filesText(mod.files.length)}, ${formatBytes(sizes.total)}${conflicts.length ? `; ${conflicts.length} conflicts` : ""}\n${mod.files.join("\n")}`;
     return { data, text };
   },
 
@@ -196,7 +196,7 @@ export const verbs = {
       const mod = addMod(s.lib, c.placements, { name: name ?? manifest?.name ?? modName, version: manifest?.version ?? versionFrom(path.basename(source)), source: isFile ? { type: "file", path: keepDownload(s.lib, source) } : { type: "folder", path: source } });
       const settled = settleNewVersion(s.lib, mod);
       const note = settled.replaced ? `; a new version of ${settled.replaced.name} ${settled.replaced.version}, which is off now` : settled.older ? `; older than ${settled.older.version}, so it is off` : "";
-      return { data: { added: { id: mod.id, name: mod.name, version: mod.version, kinds: mod.kinds, files: mod.files.length, enabled: mod.enabled }, replaced: settled.replaced?.id, unplaced: c.unplaced }, text: `added ${mod.id} (${mod.files.length} files, ${mod.kinds.join(", ")})${note}; ${mod.enabled ? "it is on, " : ""}deploy to put it in the game${c.unplaced.length ? `; not placed: ${c.unplaced.join(", ")}` : ""}` };
+      return { data: { added: { id: mod.id, name: mod.name, version: mod.version, kinds: mod.kinds, files: mod.files.length, enabled: mod.enabled }, replaced: settled.replaced?.id, unplaced: c.unplaced }, text: `added ${mod.id} (${filesText(mod.files.length)}, ${mod.kinds.join(", ")})${note}; ${mod.enabled ? "it is on, " : ""}deploy to put it in the game${c.unplaced.length ? `; not placed: ${c.unplaced.join(", ")}` : ""}` };
     } finally {
       if (temp) removeTemp(temp);
     }
@@ -216,7 +216,7 @@ export const verbs = {
     const note = beside?.how === "follow" ? `; ${before} follows this project now` : beside ? `; another version of ${before}, on in its place` : other ? `; note: the library also has ${before} under the same name, a separate mod; the one higher in the list wins the files they share (call again with sameName follow or version to settle it)` : "";
     return {
       data: { id: mod.id, name: mod.name, version: mod.version, kinds: mod.kinds, files: mod.files.length, added, sameName: other?.id, beside: beside?.how },
-      text: `${added ? "added" : "refreshed"} ${mod.id} from its project (${mod.files.length} files, ${mod.kinds.join(", ")}); it is on, deploy to put it in the game${note}`,
+      text: `${added ? "added" : "refreshed"} ${mod.id} from its project (${filesText(mod.files.length)}, ${mod.kinds.join(", ")}); it is on, deploy to put it in the game${note}`,
     };
   },
 
@@ -348,6 +348,6 @@ export const verbs = {
       const r = importFromVortex(s.lib, mods);
       return { data: r, text: `imported ${r.added.length}, skipped ${r.skipped.length}${r.skipped.length ? `: ${r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ")}` : ""}` };
     }
-    return { data: { mods }, text: mods.map((m) => `${m.deployed ? "[x]" : "[ ]"} ${m.name} ${m.version} (${m.files} files)`).join("\n") || "no Vortex mods found" };
+    return { data: { mods }, text: mods.map((m) => `${m.deployed ? "[x]" : "[ ]"} ${m.name} ${m.version} (${filesText(m.files)})`).join("\n") || "no Vortex mods found" };
   },
 };

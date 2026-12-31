@@ -76,6 +76,11 @@ export function librarySize(lib: Library): LibrarySize {
   };
 }
 
+/** "1 file", "2 files", "1,234 files". */
+export function filesText(n: number): string {
+  return `${n.toLocaleString("en-US")} ${n === 1 ? "file" : "files"}`;
+}
+
 /** "1.5 GB", "320 MB", "12 KB". */
 export function formatBytes(n: number): string {
   if (n >= 1 << 30) return `${(n / (1 << 30)).toFixed(n >= 10 * (1 << 30) ? 0 : 1)} GB`;

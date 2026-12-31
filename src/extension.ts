@@ -29,7 +29,7 @@ import { FolderListings, moveOutOfGame, strays, takenOutFolder, unknownInGame, t
 import { loadRequirements, needsCount, needsOf, refreshRequirements, saveRequirements, walkRequirements, walkSummary, type RequirementsCache, type Walk, type WalkItem } from "./requirements";
 import { ModsPage, type PageMessage, type PageRow } from "./modsPage";
 import { addSection, deleteSection, moveGroupInSection, moveInSection, moveSection, placeGroupNextTo, placeNextTo, putInSection, renameSection, sectionNameOf, sectionNameProblem, sectionsOf, setSectionOn } from "./sections";
-import { formatBytes, forgetSizes, librarySize, modSize } from "./sizes";
+import { filesText, formatBytes, forgetSizes, librarySize, modSize } from "./sizes";
 import { edgemodsMods, installMods, type EdgemodsMod, type InstalledItem, type InstallItem, type InstallResult } from "./installMods";
 import { ExtensionReplacedError, findSevenZip, removeTemp, unpackOrCopy } from "./extract";
 import { findGame, gameRunning, gameVersion, isGameFolder, launchTarget, playerEnv, steamLibraries } from "./game";
@@ -364,7 +364,7 @@ async function installProjectAsking(projectFile: string, forWhom: string): Promi
   const before = beside && describeMod(beside.mod);
   const r = installProject(lib, projectFile, beside);
   const how = r.beside?.how === "follow" ? `; ${before} follows this project now` : r.beside ? `; another version of ${before}, on in its place` : "";
-  log.appendLine(`${r.added ? "Added" : "Refreshed"} ${r.mod.name} ${r.mod.version} from project ${projectFile}${forWhom} (${r.mod.files.length} files, ${r.mod.kinds.join(", ")})${how}`);
+  log.appendLine(`${r.added ? "Added" : "Refreshed"} ${r.mod.name} ${r.mod.version} from project ${projectFile}${forWhom} (${filesText(r.mod.files.length)}, ${r.mod.kinds.join(", ")})${how}`);
   refresh();
   return r;
 }
@@ -1097,7 +1097,7 @@ function refresh(): void {
     // The list shows a page group's files together; the order that decides conflicts must agree.
     if (gatherGroups(library)) log.appendLine("Order: each Nexus page's files kept together");
     try {
-      for (const m of syncProjects(library)) log.appendLine(`${m.name}: packed output changed, library copy refreshed (${m.files.length} files)`);
+      for (const m of syncProjects(library)) log.appendLine(`${m.name}: packed output changed, library copy refreshed (${filesText(m.files.length)})`);
     } catch (err) {
       log.appendLine(`Project sync failed: ${String(err)}`);
     }
@@ -1263,7 +1263,7 @@ async function takeOutCommand(what: { mod?: ModInfo; unknown?: boolean; all?: bo
     files = picked.flatMap((p) => p.files);
   }
   const result = await withBridgeStopped(async () => moveOutOfGame(gamePath, files, dest));
-  log.appendLine(`Took out of the game: ${result.moved} files into ${dest}${result.failed.length ? `; in use, left in place: ${result.failed.join(", ")}` : ""}`);
+  log.appendLine(`Took out of the game: ${filesText(result.moved)} into ${dest}${result.failed.length ? `; in use, left in place: ${result.failed.join(", ")}` : ""}`);
   rescanGameFolder();
   refresh();
   const redeploy = mods.some((s) => s.on) && pendingCount() > 0 ? " Deploy to put the library's own files in." : "";
@@ -2170,7 +2170,7 @@ async function switchVersionCommand(mod: ModInfo | undefined): Promise<void> {
   if (!mod || !library) return;
   const fam = familyOf(library, mod);
   const items = [
-    ...fam.mods.map((m) => ({ label: m.version || "(no version)", description: m.id === fam.active.id ? "active" : "", detail: `added ${m.added.slice(0, 10)}, ${m.files.length} files`, mod: m })),
+    ...fam.mods.map((m) => ({ label: m.version || "(no version)", description: m.id === fam.active.id ? "active" : "", detail: `added ${m.added.slice(0, 10)}, ${filesText(m.files.length)}`, mod: m })),
     ...(fam.update ? [{ label: `$(cloud-download) Get ${fam.update.version} from Nexus`, description: "", detail: "Downloads it into the library and makes it active", mod: undefined }] : []),
   ];
   if (items.length === 1) {
@@ -2523,7 +2523,7 @@ async function addFromWork(source: string, preset?: AddPreset): Promise<ModInfo 
     }
     const sourceInfo: ModSource = preset?.source ?? (isFile ? { type: "file", path: keepDownload(library, source) } : { type: "folder", path: source });
     const mod = addMod(library, c.placements, { name: name.trim(), version: preset?.version ?? manifest?.version ?? versionFrom(path.basename(source)), source: sourceInfo });
-    log.appendLine(`Added ${mod.name} (${mod.files.length} files, ${mod.kinds.join(", ")}) from ${source}`);
+    log.appendLine(`Added ${mod.name} (${filesText(mod.files.length)}, ${mod.kinds.join(", ")}) from ${source}`);
     if (preset?.family && familyKey(mod) !== preset.family) {
       mod.family = preset.family;
       saveMod(library, mod);
@@ -2604,7 +2604,7 @@ async function addFomodFrom(source: string, isFile: boolean, folder: string, pre
   const r = await withBridgeStopped(async () => finishFomodAdd(lib, p, choices, { from }));
   const mod = r.mod;
   const label = [mod.name, mod.version].filter(Boolean).join(" ");
-  log.appendLine(`${p.target ? "Reinstalled" : "Added"} ${label} from its installer (${mod.files.length} files, ${mod.kinds.join(", ")}) from ${source}${saved ? ", with the saved options" : ""}`);
+  log.appendLine(`${p.target ? "Reinstalled" : "Added"} ${label} from its installer (${filesText(mod.files.length)}, ${mod.kinds.join(", ")}) from ${source}${saved ? ", with the saved options" : ""}`);
   if (p.target) {
     if (!preset?.quiet) void vscode.window.showInformationMessage(`${label} is installed again with the options picked. Deploy to put it in the game.`);
   } else if (r.replaced) {
@@ -2833,7 +2833,7 @@ async function importVortexCommandWork(): Promise<void> {
     fresh.map((m) => {
       const shown = vortexDisplayName(m);
       const inVortex = m.vortexNames?.shown;
-      const facts = [inVortex && inVortex !== shown ? `in Vortex: ${inVortex}` : "", shown !== m.name ? m.name : "", m.modId ? `Nexus ${m.modId}` : "", `${m.files} files`, m.deployed ? "deployed by Vortex" : "not deployed by Vortex"].filter(Boolean);
+      const facts = [inVortex && inVortex !== shown ? `in Vortex: ${inVortex}` : "", shown !== m.name ? m.name : "", m.modId ? `Nexus ${m.modId}` : "", filesText(m.files), m.deployed ? "deployed by Vortex" : "not deployed by Vortex"].filter(Boolean);
       return { label: shown, description: m.version, detail: facts.join(" · "), mod: m };
     }),
     {
@@ -2873,7 +2873,7 @@ async function importVortexCommandWork(): Promise<void> {
     }
   });
   for (const s of skipped) log.appendLine(`Skipped ${s.name}: ${s.reason}`);
-  for (const m of added) log.appendLine(`Imported ${m.name} ${m.version} (${m.files.length} files, ${m.kinds.join(", ")})`);
+  for (const m of added) log.appendLine(`Imported ${m.name} ${m.version} (${filesText(m.files.length)}, ${m.kinds.join(", ")})`);
   // The installer options Vortex kept come along, so the mods' next update installs with them (owner's
   // test 33, 2026-12-04: a second command was easy to miss). Only the mods just imported; best effort.
   let withChoices = 0;
@@ -3079,7 +3079,7 @@ async function moveLibraryCommandWork(): Promise<void> {
     reload();
     throw err;
   }
-  log.appendLine(`Library: moved ${from} to ${to} (${result.how}, ${result.files} files, ${formatBytes(result.bytes)})${result.leftBehind.length ? `; ${result.leftBehind.length} files could not be removed from the old folder` : ""}`);
+  log.appendLine(`Library: moved ${from} to ${to} (${result.how}, ${filesText(result.files)}, ${formatBytes(result.bytes)})${result.leftBehind.length ? `; ${result.leftBehind.length} files could not be removed from the old folder` : ""}`);
   await cfg.update("libraryPath", to, target);
   reload();
   const manifest = readManifest(gamePath);

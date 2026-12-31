@@ -706,6 +706,7 @@ console.log("changes: ok");
   assert.equal(core.formatBytes(1536), "2 KB");
   assert.equal(core.formatBytes(1.5 * (1 << 20)), "1.5 MB");
   assert.equal(core.formatBytes(12 * (1 << 30)), "12 GB");
+  assert.deepEqual([0, 1, 2, 1234].map(core.filesText), ["0 files", "1 file", "2 files", "1,234 files"]);
   console.log(`sizes: ok (${core.formatBytes(tot.mods)} in mods, ${core.formatBytes(tot.downloads)} in downloads)`);
 }
 
