@@ -20,7 +20,7 @@ Last updated 2026-12-04. Dates before 2026-10-17 come from the session records; 
 | [Release workflow](#release-workflow) | Automated, Run workflow from the Actions tab | 2026-10-31 (v0.29.2) | Pass |
 | [npm package install](#npm-package-install) | By hand | 2026-10-16 (0.26.5) | Pass |
 | [Hand tests by the owner](#hand-tests-by-the-owner) | By hand, real game | 2026-11-02 | 45 runs, see the table |
-| [Waiting](#waiting-for-a-hand-test) | By hand | | For the owner: 68's Claude Desktop step and its Look (the next version); waiting on something else: 38's first half (a PC still on 0.32.0 or older), 48 (a free account), 34 and 35 (left to the field), 31 and 32 (FOMOD, closed by the owner on 12-04). 36, 40 to 46, 49, 51 and 52 passed on their script runs (the owner's word, 12-26); 66 and 67 passed on 12-28; 58, 62, 64 and 47 (with 38's rest) passed by the owner, recorded 12-30; 50, 69, 70, 71 and 72 passed by EDGEweb's runs |
+| [Waiting](#waiting-for-a-hand-test) | By hand | | For the owner: 68's Claude Desktop step and its Look (the next version); for EDGEweb's script: 73 (the next version); waiting on something else: 38's first half (a PC still on 0.32.0 or older), 48 (a free account), 34 and 35 (left to the field), 31 and 32 (FOMOD, closed by the owner on 12-04). 36, 40 to 46, 49, 51 and 52 passed on their script runs (the owner's word, 12-26); 66 and 67 passed on 12-28; 58, 62, 64 and 47 (with 38's rest) passed by the owner, recorded 12-30; 50, 69, 70, 71 and 72 passed by EDGEweb's runs |
 
 ## Automated
 
