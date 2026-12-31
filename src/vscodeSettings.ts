@@ -4,13 +4,12 @@
 // theirs elsewhere. EDGEDECK_VSCODE_SETTINGS names another file (the tests use it).
 
 import fs from "./fsx";
-import * as path from "node:path";
+import { vscodeUserSettingsFile } from "./platform";
 
 export function vscodeSettingsFile(): string | undefined {
   const override = process.env.EDGEDECK_VSCODE_SETTINGS?.trim();
   if (override) return override;
-  const appData = process.env.APPDATA;
-  return appData ? path.join(appData, "Code", "User", "settings.json") : undefined;
+  return vscodeUserSettingsFile();
 }
 
 /** JSONC to JSON: drops // and block comments outside strings, and commas before } or ]. */

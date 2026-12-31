@@ -1527,6 +1527,19 @@ console.log("undo: ok");
   console.log(`game version: ok (${v ?? "no game here"})`);
 }
 
+// EDGEdeck's own folders on each system (#21, L2).
+{
+  const win = { LOCALAPPDATA: "C:\\Users\\p\\AppData\\Local", APPDATA: "C:\\Users\\p\\AppData\\Roaming" };
+  assert.equal(core.edgedeckDataDir(win, "win32"), "C:\\Users\\p\\AppData\\Local\\EDGEdeck");
+  assert.equal(core.vscodeUserSettingsFile(win, "win32"), "C:\\Users\\p\\AppData\\Roaming\\Code\\User\\settings.json");
+  assert.equal(core.edgedeckDataDir({ USERPROFILE: "C:\\Users\\q" }, "win32"), "C:\\Users\\q\\AppData\\Local\\EDGEdeck");
+  assert.equal(core.edgedeckDataDir({ HOME: "/home/p" }, "linux"), "/home/p/.local/share/EDGEdeck");
+  assert.equal(core.vscodeUserSettingsFile({ HOME: "/home/p" }, "linux"), "/home/p/.config/Code/User/settings.json");
+  assert.equal(core.edgedeckDataDir({ HOME: "/home/p", XDG_DATA_HOME: "/data" }, "linux"), "/data/EDGEdeck");
+  assert.equal(core.vscodeUserSettingsFile({ HOME: "/home/p", XDG_CONFIG_HOME: "/cfg" }, "linux"), "/cfg/Code/User/settings.json");
+  console.log("platform folders: ok");
+}
+
 // REDbridge, if a build is next to this checkout: open a mod archive and list what is inside.
 {
   const exe = core.findBridge("", root);

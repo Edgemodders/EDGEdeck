@@ -19,6 +19,7 @@ export * from "./viewFilter";
 export * from "./connect";
 export * from "./game";
 export * from "./peVersion";
+export * from "./platform";
 export * from "./fomod";
 export * from "./fomodAdd";
 export * from "./library";

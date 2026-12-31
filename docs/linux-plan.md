@@ -34,6 +34,14 @@ EDGEdeck is TypeScript in VS Code, which runs natively on Linux, so most of it n
    - REDbridge (archive conflicts, Add to Project's archive half) follows REDbridge's own Linux route, still open on its `linux-native` branch: the Windows build under Proton's `wine` in the game's prefix (tried first, 2026-11-29, with `Z:` paths), or a native `linux-x64` zip (reopened 2026-12-12). EDGEdeck starts whichever REDbridge decides, takes `edgedeck.bridgePath` as a folder holding `REDbridge` or `REDbridge.exe`, sets the exec bit after unzipping, and installs no .NET through PowerShell.
    - REDmod: `redMod.exe deploy` is a Windows program; run it through Proton's `wine` in the game's prefix, or leave REDmod mods unprepared on Linux with a plain message until then.
 
+## Progress
+
+| Item | State |
+|---|---|
+| L4 | Built 2026-12-30 (81de688): `src/peVersion.ts` reads the ProductVersion from the exe's version resource; the same answer as PowerShell for 57 files on the owner's PC (the game's exe, its plugins, 7za, node), in 1 to 2 ms against about 1.9 s. PowerShell stays as the Windows fallback |
+| L2 | Begun 2026-12-30: `src/platform.ts` (`localDataHome`, `configHome`, `edgedeckDataDir`, `vscodeUserSettingsFile`); the assistants' server copy and VS Code's settings file ask it. Left: the .NET root (step 3) and Vortex's folders (L10) |
+| L1, L3, L5 to L11 | Not started |
+
 ## For the owner to decide
 
 | Question | My recommendation |

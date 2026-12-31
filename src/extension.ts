@@ -8,6 +8,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { BridgeClient, BridgeIdleMs, compareVersions, findBridge, MinBridgeVersion } from "./bridgeClient";
+import { edgedeckDataDir } from "./platform";
 import { classify, rednodeManifest } from "./classifier";
 import { enabledArchives, findArchiveConflicts, type ArchiveConflictSummary, type ArchiveListing } from "./conflicts";
 import { deployAsync, deployMethod, detectChanges, modDeployPaths, modStatus, modsRemoved, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, setDeployer, checkGameFree, undo, vortexManages, type Change, type Decision, type DeployResult, type PendingChange, type Plan } from "./deploy";
@@ -868,9 +869,9 @@ function registerMcp(): vscode.Disposable[] {
   ];
 }
 
-/** Where Connect an Assistant puts the MCP server: %LOCALAPPDATA%\EDGEdeck\server\edgedeck-mcp.cjs. */
+/** Where Connect an Assistant puts the MCP server: %LOCALAPPDATA%\EDGEdeck\server\edgedeck-mcp.cjs (on Linux under ~/.local/share). */
 function mcpServerFile(): string {
-  return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "EDGEdeck", "server", "edgedeck-mcp.cjs");
+  return path.join(edgedeckDataDir(), "server", "edgedeck-mcp.cjs");
 }
 
 /**
