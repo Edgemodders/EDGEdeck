@@ -474,6 +474,34 @@ console.log("changes: ok");
   console.log("deploy one mod: ok");
 }
 
+// A changed file of a mod that is off (EDGEweb's run, 2026-12-30): Pending says it changed, the deploy skips it until
+// asked, keep leaves the changed file in the game (no longer EDGEdeck's), restore takes it out.
+{
+  const mk = (dir, name) => {
+    write(path.join(src, dir, "r6", "scripts", name, `${name}.reds`), `// ${name}`);
+    return core.addMod(lib, cls(dir, name).placements, { name, source: { type: "folder" } });
+  };
+  const keepMod = mk("chg-keep", "ChgKeep");
+  const outMod = mk("chg-out", "ChgOut");
+  core.deploy(lib, game);
+  const gameKeep = path.join(game, "r6", "scripts", "ChgKeep", "ChgKeep.reds");
+  const gameOut = path.join(game, "r6", "scripts", "ChgOut", "ChgOut.reds");
+  for (const f of [gameKeep, gameOut]) { fs.rmSync(f); fs.writeFileSync(f, "// changed in the game"); }
+  for (const m of [keepMod, outMod]) { m.enabled = false; core.saveMod(lib, m); }
+  const pend = core.pendingChanges(lib, game, core.plan(lib, game)).filter((c) => c.path.startsWith("r6/scripts/Chg"));
+  assert.ok(pend.length === 2 && pend.every((c) => c.kind === "remove" && /changed in the game folder/.test(c.detail)), "Pending says they changed");
+  const skippedRun = core.deploy(lib, game);
+  assert.deepEqual(skippedRun.skipped.filter((p) => p.startsWith("r6/scripts/Chg")).sort(), ["r6/scripts/ChgKeep/ChgKeep.reds", "r6/scripts/ChgOut/ChgOut.reds"]);
+  core.deploy(lib, game, new Map([["r6/scripts/ChgKeep/ChgKeep.reds", "keep"], ["r6/scripts/ChgOut/ChgOut.reds", "restore"]]));
+  assert.equal(fs.readFileSync(gameKeep, "utf8"), "// changed in the game", "keep leaves the changed file in the game");
+  assert.ok(!core.readManifest(game).files.some((e) => e.path.startsWith("r6/scripts/Chg")), "neither is EDGEdeck's any more");
+  assert.ok(!fs.existsSync(gameOut), "restore takes the file of a mod that is off out");
+  for (const m of [keepMod, outMod]) core.removeMod(lib, m);
+  fs.rmSync(path.join(game, "r6", "scripts", "ChgKeep"), { recursive: true, force: true }); // the scratch game's own leftover
+  core.deploy(lib, game);
+  console.log("changed file of a mod that is off: ok");
+}
+
 // One deploy at a time for a game folder (EDGEmobile's report, 2026-12-28): a lock another running process holds makes
 // a deploy or an undo refuse and say who; a lock left by a process that is gone, or an hour old, is taken over.
 {

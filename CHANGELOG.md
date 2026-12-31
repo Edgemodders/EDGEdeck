@@ -18,6 +18,10 @@ How to keep it:
 - **Connect an Assistant (MCP)...** also connects **Claude Desktop**, **Gemini CLI**, **Cursor**, **Windsurf** and **OpenCode** when they are on the PC: their Connect row writes EDGEdeck's entry, with your library, into that app's own settings file, after keeping a copy of the file beside it (`<file>.<time>.edgedeck-backup`), and every other entry stays. A file with comments in it, or one EDGEdeck cannot write, is left as it was, with the entry to copy. Each app also has **Copy the ... entry**
 - For other EDGE tools: EDGEdeck's API has `installRelease`, which adds a tool's own downloaded release (such as EDGEanim's app for the game) to the library and turns it on in place of its older version, and `releaseMod`, which says which version is in. A one-mod deploy (`deployMod`) now also takes out files that only an older version of the same mod had, so an update leaves nothing of the old one in the game
 
+**Fixed**
+
+- A file of a mod you turned off that changed in the game folder since the deploy: **Keep the changed file** deleted it all the same; now it stays in the game, no longer EDGEdeck's, and shows as not from EDGEdeck. The question offers **Take it out** in place of putting back a file the mod no longer has, and Pending changes says the file changed instead of only "remove"
+
 ## 0.37.1 (2026-12-30)
 
 <!-- nexus

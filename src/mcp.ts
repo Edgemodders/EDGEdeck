@@ -154,10 +154,10 @@ server.registerTool(
   "edgedeck_deploy",
   {
     title: "Deploy",
-    description: "Hardlinks (or copies, on another drive) the files of every mod that is on into the game folder, writes the archive load order, prepares REDmod packages and records a manifest. A file changed in the game folder since the last deploy is skipped and named; call again with keep (import the changed file into the library) or restore (put the mod's file back). Refuses while Vortex manages the game folder.",
+    description: "Hardlinks (or copies, on another drive) the files of every mod that is on into the game folder, writes the archive load order, prepares REDmod packages and records a manifest. A file changed in the game folder since the last deploy is skipped and named; call again with keep (import the changed file into the library; for a mod that is off or removed, leave the changed file in the game, no longer EDGEdeck's) or restore (put the mod's file back; for a mod that is off or removed, take the file out). Refuses while Vortex manages the game folder.",
     inputSchema: {
       keep: z.array(z.string()).optional().describe("Game-folder paths whose changed file to keep"),
-      restore: z.array(z.string()).optional().describe("Game-folder paths to overwrite with the mod's file"),
+      restore: z.array(z.string()).optional().describe("Game-folder paths to overwrite with the mod's file, or take out for a mod that is off"),
       mod: z.string().optional().describe("A mod id: deploy only that mod's changes and leave other mods' changes waiting"),
     },
     annotations: { destructiveHint: true },

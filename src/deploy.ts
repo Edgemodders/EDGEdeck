@@ -653,8 +653,16 @@ function* deploySteps(lib: Library, gamePath: string, decisions: Map<string, Dec
     writeManifest(gamePath, manifest);
   };
 
+  const wanted = new Set(p.desired.map((d) => key(d.rel)));
   const takeOut = (entry: ManifestEntry) => {
     const decided = decisions.get(entry.path);
+    // A changed file of a mod that is off or gone, and the player said keep: it stays in the game, no longer EDGEdeck's
+    // (it shows as not from EDGEdeck, with Take out). "keep" deleted it before (EDGEweb's run, 2026-12-30). Where another
+    // mod takes the path over, "keep" already copied the changed file into that mod's library file above.
+    if (decided === "keep" && !wanted.has(key(entry.path)) && stillOurs(entry, lib.root, gamePath) === "changed") {
+      entries.delete(key(entry.path));
+      return;
+    }
     const copyKept = keepsCopy(lib, entry);
     if (removeDeployed(lib, gamePath, entry, decided !== undefined, result.skipped, !copyKept)) {
       entries.delete(key(entry.path));
@@ -839,7 +847,10 @@ export function pendingChanges(lib: Library, gamePath: string, p: Plan): Pending
   for (const e of p.stale) {
     if (desired.has(key(e.path))) continue; // Shown as the replace row above.
     const mod = lib.mods.find((m) => m.id === e.mod);
-    out.push({ path: e.path, mod: e.mod, kind: "remove", detail: e.mod === Generated ? "no archives left to list" : !mod ? "the mod was removed from the library" : !mod.enabled ? "the mod is off" : "the mod no longer has this file" });
+    const why = e.mod === Generated ? "no archives left to list" : !mod ? "the mod was removed from the library" : !mod.enabled ? "the mod is off" : "the mod no longer has this file";
+    // The deploy skips a changed file until asked, so the list says so too (EDGEweb's run, 2026-12-30: "remove" here, skipped there).
+    const changed = e.mod !== Generated && stillOurs(e, lib.root, gamePath) === "changed";
+    out.push({ path: e.path, mod: e.mod, kind: "remove", detail: changed ? `${why}, but the file changed in the game folder since the deploy; deploy asks whether to keep it in the game or take it out` : why });
   }
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }

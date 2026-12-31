@@ -3211,14 +3211,20 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
   for (let i = 0; i < changed.length; i++) {
     const c = changed[i];
     const left = changed.length - i;
-    const mod = library.mods.find((m) => m.id === c.entry.mod)?.name ?? c.entry.mod;
+    const owner = library.mods.find((m) => m.id === c.entry.mod);
+    const mod = owner?.name ?? c.entry.mod;
+    // A file of a mod that is off or gone has no file of the mod's to put back: the choice is to leave it or take it out.
+    const leaving = !owner || !owner.enabled;
+    const putBack = leaving ? "Take it out" : "Put the mod's file back";
     const keepAll = `Keep all ${left} changed files`;
-    const restoreAll = `Put all ${left} back`;
+    const restoreAll = `Put all ${left} back or take them out`;
     const a = await vscode.window.showWarningMessage(
-      `${c.entry.path} changed in the game folder since EDGEdeck deployed it from ${mod}. Keep the changed file, or put the mod's file back?`,
+      leaving
+        ? `${c.entry.path} changed in the game folder since EDGEdeck deployed it from ${mod}, which is ${owner ? "off" : "no longer in the library"}. Keep the changed file in the game (it is then no longer EDGEdeck's), or take it out?`
+        : `${c.entry.path} changed in the game folder since EDGEdeck deployed it from ${mod}. Keep the changed file, or put the mod's file back?`,
       { modal: true, detail: changed.length > 1 ? `File ${i + 1} of ${changed.length}.${left > 1 ? ` The "all" buttons answer this one and the ${left - 1} after it.` : ""}` : undefined },
       "Keep the changed file",
-      "Put the mod's file back",
+      putBack,
       ...(left > 1 ? [keepAll, restoreAll] : []),
     );
     if (!a) return;
