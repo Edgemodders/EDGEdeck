@@ -4,6 +4,7 @@ import { execFile, execFileSync } from "node:child_process";
 import fs from "./fsx";
 import * as path from "node:path";
 import { promisify } from "node:util";
+import { peProductVersion } from "./peVersion";
 
 const run = promisify(execFile);
 
@@ -87,10 +88,15 @@ export function findGame(): string | undefined {
   return candidates.find(isGameFolder);
 }
 
-/** The product version of Cyberpunk2077.exe, for example "2.31", or undefined when unreadable. */
+/**
+ * The product version of Cyberpunk2077.exe, for example "2.31", or undefined when unreadable. Read from the exe's
+ * version resource in JavaScript (peVersion.ts); PowerShell only on Windows, when that finds none.
+ */
 export async function gameVersion(gamePath: string): Promise<string | undefined> {
   const exe = gameExe(gamePath);
   if (!fs.existsSync(exe)) return undefined;
+  const read = peProductVersion(exe);
+  if (read || process.platform !== "win32") return read;
   try {
     const { stdout } = await run(
       "powershell.exe",

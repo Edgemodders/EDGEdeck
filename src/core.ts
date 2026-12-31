@@ -18,6 +18,7 @@ export * from "./handPlaced";
 export * from "./viewFilter";
 export * from "./connect";
 export * from "./game";
+export * from "./peVersion";
 export * from "./fomod";
 export * from "./fomodAdd";
 export * from "./library";

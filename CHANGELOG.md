@@ -16,6 +16,7 @@ How to keep it:
 **Changed**
 
 - **Connect an Assistant (MCP)...** also connects **Claude Desktop**, **Gemini CLI**, **Cursor**, **Windsurf** and **OpenCode** when they are on the PC: their Connect row writes EDGEdeck's entry, with your library, into that app's own settings file, after keeping a copy of the file beside it (`<file>.<time>.edgedeck-backup`), and every other entry stays. A file with comments in it, or one EDGEdeck cannot write, is left as it was, with the entry to copy. Each app also has **Copy the ... entry**
+- EDGEdeck reads the game's version from `Cyberpunk2077.exe` itself instead of starting PowerShell, which took about 2 seconds on the developer's PC: the version shows that much sooner after a start, and the command line's and assistants' list and deploy answer that much faster (the first piece of the Linux work, https://github.com/Edgemodders/EDGEdeck/issues/21)
 - For other EDGE tools: EDGEdeck's API has `installRelease`, which adds a tool's own downloaded release (such as EDGEanim's app for the game) to the library and turns it on in place of its older version, and `releaseMod`, which says which version is in. A one-mod deploy (`deployMod`) now also takes out files that only an older version of the same mod had, so an update leaves nothing of the old one in the game
 
 **Fixed**

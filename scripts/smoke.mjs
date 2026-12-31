@@ -1504,11 +1504,27 @@ console.log("undo: ok");
   console.log("run game target: ok");
 }
 
-// Game version from the real install, if it is here.
+// Game version from the real install, if it is here, read in JavaScript from the exe's version resource (#21, L4).
 {
-  const real = "C:/Program Files (x86)/Steam/steamapps/common/Cyberpunk 2077";
-  const v = await core.gameVersion(real);
-  console.log(`game version: ${v ?? "no game here"}`);
+  assert.equal(core.peProductVersion(path.join(root, "bin", "7za.exe")), "21.07", "the bundled 7za's ProductVersion");
+  const notPe = path.join(tmp, "not-an-exe.exe");
+  fs.writeFileSync(notPe, "MZ but nothing else");
+  assert.equal(core.peProductVersion(notPe), undefined);
+  assert.equal(core.peProductVersion(path.join(tmp, "missing.exe")), undefined);
+  // A version block with only VS_FIXEDFILEINFO (no strings): its product version, 2.51.0.0.
+  const key = Buffer.from("VS_VERSION_INFO\0", "utf16le");
+  const fixed = Buffer.alloc(52);
+  fixed.writeUInt32LE(0xfeef04bd, 0);
+  fixed.writeUInt32LE((2 << 16) | 51, 16);
+  const head = Buffer.alloc(6);
+  const pad = Buffer.alloc((4 - ((6 + key.length) % 4)) % 4);
+  const block = Buffer.concat([head, key, pad, fixed]);
+  block.writeUInt16LE(block.length, 0);
+  block.writeUInt16LE(52, 2);
+  assert.equal(core.versionFromBlock(block), "2.51.0.0");
+  const real = core.findGame();
+  const v = real ? await core.gameVersion(real) : undefined;
+  console.log(`game version: ok (${v ?? "no game here"})`);
 }
 
 // REDbridge, if a build is next to this checkout: open a mod archive and list what is inside.
