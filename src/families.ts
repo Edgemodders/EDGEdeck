@@ -73,6 +73,18 @@ export function familyKey(mod: ModInfo): string {
   return `name:${baseName(mod.name) || mod.id}`;
 }
 
+/**
+ * The family keys a tool's own release can have (EDGEdeckApi.installRelease): its REDnode app's, which a
+ * zip the player added by hand gets too, else `release:<key>`.
+ */
+export const toolReleaseKeys = (key: string): string[] => [`rednode:${key.toLowerCase()}`, `release:${key.toLowerCase()}`];
+
+/** The family of a tool's release, by its key, if the library has one. */
+export function toolReleaseFamily(lib: Library, key: string): Family | undefined {
+  const keys = toolReleaseKeys(key);
+  return families(lib).find((f) => keys.includes(f.key));
+}
+
 function newestFirst(a: ModInfo, b: ModInfo): number {
   if (a.version === b.version) return b.added.localeCompare(a.added);
   return versionNewer(a.version, b.version) ? -1 : versionNewer(b.version, a.version) ? 1 : b.added.localeCompare(a.added);

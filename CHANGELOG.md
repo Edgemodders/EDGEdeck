@@ -13,6 +13,10 @@ How to keep it:
 
 ## Unreleased
 
+**Changed**
+
+- For other EDGE tools: EDGEdeck's API has `installRelease`, which adds a tool's own downloaded release (such as EDGEanim's app for the game) to the library and turns it on in place of its older version, and `releaseMod`, which says which version is in. A one-mod deploy (`deployMod`) now also takes out files that only an older version of the same mod had, so an update leaves nothing of the old one in the game
+
 ## 0.37.1 (2026-12-30)
 
 <!-- nexus
