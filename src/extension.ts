@@ -8,6 +8,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { BridgeClient, BridgeIdleMs, compareVersions, findBridge, MinBridgeVersion } from "./bridgeClient";
+import { answerFree } from "./bridgeFree";
 import { edgedeckDataDir } from "./platform";
 import { classify, rednodeManifest } from "./classifier";
 import { enabledArchives, findArchiveConflicts, type ArchiveConflictSummary, type ArchiveListing } from "./conflicts";
@@ -116,6 +117,12 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
     status,
     tree,
     { dispose: () => bridge?.stop() },
+    // REDcode's Stop REDbridge (#24): end this window's REDbridge when it is not in use.
+    answerFree(
+      () => bridge,
+      () => vscode.workspace.name,
+      (a) => a.result === "busy" && log.appendLine("REDbridge kept: REDcode's Stop REDbridge asked while it was reading an archive"),
+    ),
     tree.onDidChangeCheckboxState((e) => {
       for (const [node, checked] of e.items) {
         if (node.type === "page" && library) {
@@ -1316,8 +1323,12 @@ async function ensureBridge(): Promise<BridgeClient> {
   if (!bridgeExe) throw new Error("This needs REDbridge. Run EDGEdeck: Get REDbridge.");
   const started = new BridgeClient(bridgeExe, settings().dotnetRoot, BridgeIdleMs);
   bridge = started;
-  started.onIdle = () => {
-    log.appendLine(`REDbridge was idle for ${BridgeIdleMs / 60_000} minutes and was ended to free its memory; the next archive read starts it again`);
+  started.onEnd = (why) => {
+    log.appendLine(
+      why === "idle"
+        ? `REDbridge was idle for ${BridgeIdleMs / 60_000} minutes and was ended to free its memory; the next archive read starts it again`
+        : "REDbridge was ended to free its memory, as REDcode's Stop REDbridge asked; the next archive read starts it again",
+    );
     if (bridge === started) bridge = undefined;
   };
   started.start();

@@ -1612,10 +1612,10 @@ console.log("undo: ok");
       console.log("bridge openMod: no sample archive found, skipped");
       await b.stop();
     }
-    // Idle: ended after idleMs without a call (onIdle told), a call under way keeps it, and stop() clears the timer.
+    // Idle: ended after idleMs without a call (onEnd told), a call under way keeps it, and stop() clears the timer.
     const idle = new core.BridgeClient(exe, undefined, 1500);
     let told = 0;
-    idle.onIdle = () => told++;
+    idle.onEnd = (why) => why === "idle" && told++;
     idle.start();
     await idle.info();
     await new Promise((r) => setTimeout(r, 800));
@@ -1626,13 +1626,44 @@ console.log("undo: ok");
     assert.ok(!idle.running && told === 1, "ended after the idle time");
     await assert.rejects(idle.info(), /not running/);
     const kept = new core.BridgeClient(exe, undefined, 1000);
-    kept.onIdle = () => told++;
+    kept.onEnd = () => told++;
     kept.start();
     await kept.info();
     await kept.stop();
     await new Promise((r) => setTimeout(r, 1300));
     assert.equal(told, 1, "stop() clears the idle timer");
     console.log("bridge idle stop: ok");
+
+    // REDcode's Stop REDbridge (#24): a recent request ends a REDbridge not in use and answers in free\<id>\<pid>.json;
+    // one used in the last 5 s answers busy and keeps running; an old, seen or odd request is left alone.
+    const state = fs.mkdtempSync(path.join(tmp, "redcode-state-"));
+    const ask = (id, at = new Date()) => {
+      fs.mkdirSync(path.join(state, "free", id), { recursive: true });
+      fs.writeFileSync(path.join(state, "free-request.json"), JSON.stringify({ id, at: at.toISOString(), pid: 1 }));
+    };
+    const seen = new Set();
+    const asked = new core.BridgeClient(exe);
+    let why = "";
+    asked.onEnd = (w) => (why = w);
+    asked.start();
+    await asked.info();
+    const pid = asked.pid;
+    ask("a-1");
+    assert.equal(core.answerRequest(state, asked, "MyMod", seen, Date.now()).result, "busy", "used just now: kept");
+    assert.ok(asked.running);
+    await new Promise((r) => setTimeout(r, 5200));
+    ask("a-2");
+    assert.deepEqual(core.answerRequest(state, asked, "MyMod", seen), { pid, tool: "EDGEdeck", where: "MyMod", result: "freed" });
+    assert.ok(!asked.running && why === "asked", "ended, and the owner told");
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(state, "free", "a-2", `${pid}.json`), "utf8")).result, "freed");
+    assert.equal(core.answerRequest(state, asked, "MyMod", seen), undefined, "an answered request is not answered again");
+    ask("a-3", new Date(Date.now() - 60_000));
+    assert.equal(core.answerRequest(state, asked, "MyMod", seen), undefined, "an old request is left alone");
+    ask("a-4");
+    assert.equal(core.answerRequest(state, undefined, "MyMod", seen), undefined, "no REDbridge: nothing to answer");
+    fs.writeFileSync(path.join(state, "free-request.json"), JSON.stringify({ id: "../x", at: new Date().toISOString(), pid: 1 }));
+    assert.equal(core.answerRequest(state, asked, "MyMod", seen), undefined, "an odd id is left alone");
+    console.log("bridge Stop REDbridge answer: ok");
   } else {
     console.log("bridge: not found, skipped");
   }

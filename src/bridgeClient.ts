@@ -40,10 +40,14 @@ export class BridgeClient {
   private process: ChildProcess | undefined;
   private connection: MessageConnection | undefined;
   private calls = 0;
+  private lastCall = 0;
   private idle: NodeJS.Timeout | undefined;
   readonly log: string[] = [];
-  /** Called after the bridge was ended for being idle; `running` is false then, and the owner starts a new one when needed. */
-  onIdle: (() => void) | undefined;
+  /**
+   * Called after the bridge ended to free its memory: after its idle time, or when REDcode's Stop REDbridge asked
+   * (`free`). `running` is false then, and the owner starts a new one when needed.
+   */
+  onEnd: ((why: "idle" | "asked") => void) | undefined;
 
   readonly dotnetRoot: string | undefined;
 
@@ -58,6 +62,23 @@ export class BridgeClient {
 
   get running(): boolean {
     return this.process !== undefined && this.process.exitCode === null;
+  }
+
+  /** The process id while it runs. */
+  get pid(): number | undefined {
+    return this.running ? this.process!.pid : undefined;
+  }
+
+  /**
+   * Ends the process now to free its memory, as the idle time does (REDcode's Stop REDbridge, #24). Kept while a call
+   * runs or ended less than `quietMs` ago ("busy"); "off" when none runs.
+   */
+  free(quietMs = 0): "freed" | "off" | "busy" {
+    if (!this.running) return "off";
+    if (this.calls > 0 || Date.now() - this.lastCall < quietMs) return "busy";
+    void this.stop();
+    this.onEnd?.("asked");
+    return "freed";
   }
 
   start(): void {
@@ -108,6 +129,7 @@ export class BridgeClient {
       return await this.connection.sendRequest<T>(method, params);
     } finally {
       this.calls--;
+      this.lastCall = Date.now();
       this.rest();
     }
   }
@@ -119,7 +141,7 @@ export class BridgeClient {
     this.idle = setTimeout(() => {
       if (this.calls > 0 || !this.running) return;
       void this.stop();
-      this.onIdle?.();
+      this.onEnd?.("idle");
     }, this.idleMs);
     this.idle.unref?.();
   }
