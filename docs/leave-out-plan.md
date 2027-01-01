@@ -4,7 +4,7 @@ title: Leave out parts of a mod (plan for #22)
 
 # Leave out parts of a mod: the plan for #22
 
-A plan for the owner to agree before anything is built. Issue: https://github.com/Edgemodders/EDGEdeck/issues/22 (filed by EDGEnpc on the owner's go, 2026-12-29; many mods at once and drag and drop added 2026-12-30). Written 2026-12-31.
+The plan, agreed by the owner on 2026-12-31 as written (see The owner's decisions). Issue: https://github.com/Edgemodders/EDGEdeck/issues/22 (filed by EDGEnpc on the owner's go, 2026-12-29; many mods at once and drag and drop added 2026-12-30). Written 2026-12-31.
 
 ## What the player gets
 
@@ -69,11 +69,13 @@ Drop a download (or its separate refit download) on the EDGEdeck page to add it.
 | P7 | Drag and drop on the page | EDGEweb's script |
 | P8 | Replacers and separate archives (the issue's second kind) | After P1 to P7 have been used for a while |
 
-The Linux work (#21, step 1) goes first. This starts after it, unless the owner says otherwise.
+The Linux work (#21, step 1) goes first. This starts after it (the owner's decision, 2026-12-31).
 
-## For the owner to decide
+## The owner's decisions
 
-| Question | My recommendation |
+Agreed on 2026-12-31 in EDGEdeck's chat ("Go with your recommendations on the #22 plan"): every row as recommended.
+
+| Question | Decided |
 |---|---|
 | Our own archive writer, or a REDbridge call? | Our own: EDGEdeck then needs REDbridge only to read a mod's parts, never to deploy, and the copy is byte for byte |
 | Where the trimmed copies live | `<library>/trimmed/`: inside the library, so Move library takes them along; made again at deploy whenever they are missing |
