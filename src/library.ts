@@ -135,11 +135,31 @@ export function loadLibrary(root: string, gamePath: string): Library {
 }
 
 export function saveLibrary(lib: Library): void {
-  fs.writeFileSync(path.join(lib.root, "library.json"), JSON.stringify(lib.info, null, 2) + "\n");
+  writeJsonWhole(path.join(lib.root, "library.json"), lib.info);
 }
 
 export function saveMod(lib: Library, mod: ModInfo): void {
-  fs.writeFileSync(path.join(modFolder(lib, mod), "mod.json"), JSON.stringify(mod, null, 2) + "\n");
+  writeJsonWhole(path.join(modFolder(lib, mod), "mod.json"), mod);
+}
+
+/**
+ * Writes JSON to a file next to it, then renames it into place, so another window, the command line or an assistant
+ * reading the file meanwhile gets the old one or the new one whole, never half (EDGEweb saw "Unexpected end of JSON
+ * input" from a loadout read during an add, 2027-01-01). A stale temp file of a crashed write is overwritten next time.
+ */
+export function writeJsonWhole(file: string, value: unknown): void {
+  const part = `${file}.${process.pid}.part`;
+  fs.writeFileSync(part, JSON.stringify(value, null, 2) + "\n");
+  try {
+    renameRetrying(part, file);
+  } catch (e) {
+    try {
+      fs.rmSync(part, { force: true });
+    } catch {
+      // Left for the next write.
+    }
+    throw e;
+  }
 }
 
 export function modFolder(lib: Library, mod: ModInfo): string {

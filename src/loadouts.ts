@@ -7,7 +7,7 @@
 import fs from "./fsx";
 import * as path from "node:path";
 import { families, familyKey, type Family } from "./families";
-import { saveLibrary, saveMod, type Library, type ModInfo } from "./library";
+import { saveLibrary, saveMod, writeJsonWhole, type Library, type ModInfo } from "./library";
 
 export interface LoadoutEntry {
   /** The mod's family key (see families.ts), so a new version keeps the mod's place. */
@@ -104,7 +104,7 @@ function writeLoadout(root: string, loadout: Loadout, file?: string): string {
     target = path.join(loadoutsFolder(root), `${slug(loadout.name)}.json`);
     for (let n = 2; fs.existsSync(target); n++) target = path.join(loadoutsFolder(root), `${slug(loadout.name)}-${n}.json`);
   }
-  fs.writeFileSync(target, JSON.stringify(loadout, null, 2) + "\n");
+  writeJsonWhole(target, loadout);
   return target;
 }
 

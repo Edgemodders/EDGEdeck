@@ -16,6 +16,7 @@ How to keep it:
 **Fixed**
 
 - A change to the library, from any window, the command line or an assistant, made every open VS Code window read the archives again, each with a REDbridge of its own (about 1 GB each). Now only the window you are looking at reads them; the others wait until you look at them
+- Another window could read a loadout, `library.json` or a mod's `mod.json` while it was being written and say "Unexpected end of JSON input": each is now written whole, then put in place
 
 ## 0.38.0 (2027-01-01)
 
