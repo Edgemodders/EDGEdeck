@@ -35,6 +35,19 @@ export function baseName(name: string): string {
     .trim();
 }
 
+/**
+ * What a new version of a REDnode app leaves out that the one it replaces had: its REDnode package (apps/<id>/) or
+ * its EDGEmobile phone page (mobile-apps/<id>/). A phone page without its package can't answer. Empty otherwise.
+ */
+export function droppedAppHalves(old: Pick<ModInfo, "files">, now: Pick<ModInfo, "files">): string[] {
+  if (!rednodePackageId(old) || !rednodePackageId(now)) return [];
+  const has = (m: Pick<ModInfo, "files">, dir: string) => m.files.some((f) => f.toLowerCase().startsWith(`red4ext/plugins/rednode/${dir}/`));
+  return [
+    ...(has(old, "apps") && !has(now, "apps") ? ["its REDnode package"] : []),
+    ...(has(old, "mobile-apps") && !has(now, "mobile-apps") ? ["its phone page"] : []),
+  ];
+}
+
 /** A REDnode package's id, from where its manifest deploys: red4ext/plugins/REDnode/apps/<id>/ (or mobile-apps/<id>/, a phone app's page). */
 export function rednodePackageId(mod: Pick<ModInfo, "files">): string | undefined {
   const manifest = singleRednodeApp(mod.files);

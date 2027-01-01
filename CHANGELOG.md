@@ -24,7 +24,8 @@ How to keep it:
 - A file of a mod you turned off that changed in the game folder since the deploy: **Keep the changed file** deleted it all the same; now it stays in the game, no longer EDGEdeck's, and shows as not from EDGEdeck. The question offers **Take it out** in place of putting back a file the mod no longer has, and Pending changes says the file changed instead of only "remove"
 - REDbridge, which EDGEdeck starts to look inside `.archive` files for conflicts, kept running as long as the editor window stayed open: about 1 GB for each window, for days. It now ends after 5 minutes without a read and starts again at the next one (it starts in a second or two)
 - "1 files" in the Mods view, the details, the log and what assistants read: now "1 file"
-- An EDGEmobile phone app (a REDnode app with its phone page in `red4ext/plugins/REDnode/mobile-apps/<id>/`) was added as a framework and listed under Frameworks. It is now a REDnode app under Mods, named and versioned from its manifest, and a zip with only the phone page works too. A phone app you added before keeps its old kind until you add it again
+- An EDGEmobile phone app (a REDnode app with its phone page in `red4ext/plugins/REDnode/mobile-apps/<id>/`) was added as a framework and listed under Frameworks. It is now a REDnode app under Mods, named and versioned from its manifest, and a zip with only the phone page works too. A phone app you added before keeps its old kind until you add it again. When a new version has only one of the two halves the earlier one had, the message says so: the other half leaves the game at the next deploy
+- The mod's details and several messages sent you to "the version list", which nothing was called: the details now have a **Switch version...** button, and the messages name it
 
 ## 0.37.1 (2026-12-30)
 

@@ -112,6 +112,13 @@ assert.deepEqual(c.kinds, ["rednode"]);
 assert.deepEqual(c.placements.map((p) => p.to).sort(), ["red4ext/plugins/REDnode/mobile-apps/street-log/index.html", "red4ext/plugins/REDnode/mobile-apps/street-log/mobile-app.json"], "a loose phone page goes into mobile-apps under its id");
 assert.deepEqual(core.rednodeManifest(c.placements), { id: "street-log", name: "Street Log", version: "0.1.1" });
 assert.equal(core.rednodePackageId({ files: c.placements.map((p) => p.to) }), "street-log", "the page alone is the same family");
+{
+  const both = { files: cls("phone-app", "StreetLog").placements.map((p) => p.to) };
+  const page = { files: c.placements.map((p) => p.to) };
+  assert.deepEqual(core.droppedAppHalves(both, page), ["its REDnode package"], "a page-only version drops the package");
+  assert.deepEqual(core.droppedAppHalves(page, both), []);
+  assert.deepEqual(core.droppedAppHalves({ files: ["r6/scripts/a.reds"] }, page), [], "not an app: nothing said");
+}
 assert.equal(core.singleRednodeApp(["red4ext/plugins/REDnode/apps/a/rednode-app.json", "red4ext/plugins/REDnode/mobile-apps/b/mobile-app.json"]), undefined, "two ids are not one app");
 c = cls("rednode-itself", "REDnode");
 assert.deepEqual(c.kinds, ["framework"], "REDnode itself is a framework, not a package");

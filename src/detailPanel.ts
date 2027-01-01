@@ -167,7 +167,7 @@ export function render(d: DetailData, csp: string): string {
     .join("");
   const source = mod.source.type === "edgemods" ? `EDGEmods: ${esc(mod.source.edgemodsId ?? "")}${mod.source.requires?.length ? ` (needs ${esc(mod.source.requires.join(", "))})` : ""}` : mod.source.type === "github" ? `GitHub release ${esc(mod.source.path ?? "")}${mod.source.modId ? ` (Nexus mod ${mod.source.modId})` : ""}` : mod.source.type === "nexus" ? `Nexus mod ${mod.source.modId}` : mod.source.type === "vortex" ? `imported from Vortex${mod.source.modId ? ` (Nexus mod ${mod.source.modId})` : ""}` : mod.source.path ? `${mod.source.type}: ${esc(mod.source.path)}` : mod.source.type;
   const update = d.update;
-  const versionsLine = d.versions.length > 1 ? `<div class="dim">Versions in the library: ${d.versions.map((v) => (v.id === mod.id ? `<b>${esc(v.version)}</b> (this one)` : `${esc(v.version)}${v.enabled ? " (on)" : ""}`)).join(", ")}. Pick one from the version list on the EDGEdeck page.</div>` : "";
+  const versionsLine = d.versions.length > 1 ? `<div class="dim">Versions in the library: ${d.versions.map((v) => (v.id === mod.id ? `<b>${esc(v.version)}</b> (this one)` : `${esc(v.version)}${v.enabled ? " (on)" : ""}`)).join(", ")}. <b>Switch version...</b> below picks the one in use.</div>` : "";
   const pageLine = d.page
     ? `<div class="dim">One of ${d.page.files.length} files from the Nexus page ${esc(d.page.name)}${mod.source.fileTitle ? ` (on Nexus: ${esc(mod.source.fileTitle)})` : ""}. The others: ${d.page.files
         .filter((f) => f.id !== mod.id)
@@ -223,6 +223,7 @@ ${optionsLine(mod)}
   <button data-action="moveDown">Move down</button>
   <button data-action="open">Open folder</button>
   <button data-action="rename" title="A new name in EDGEdeck; files and the game do not change">Rename</button>
+  ${d.versions.length > 1 ? `<button data-action="switchVersion" title="Pick the version in use">Switch version...</button>` : ""}
   ${mod.source.modId ? `<button data-action="nexus">Open on Nexus</button>` : ""}
   ${d.review ? `<button data-action="reviewFomod" title="Open the installer for the downloaded update; the version in use stays until you install">Review options of ${esc(d.review)}</button>` : ""}
   ${update ? `<button data-action="update" title="Download it from Nexus and put it in this mod's place">Update to ${esc(update)}</button>` : ""}

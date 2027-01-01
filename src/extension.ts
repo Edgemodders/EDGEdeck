@@ -19,7 +19,7 @@ import { DetailPanel } from "./detailPanel";
 import { activeFiles, findFomodRoot } from "./fomod";
 import { finishFomodAdd, fomodAddStep, prepareFomodAdd, reprepareFomodAdd, sameVersionStep, type PreparedFomod } from "./fomodAdd";
 import { openFomodInstaller } from "./fomodPanel";
-import { activateVersion, families, familyOf, renameFamily, familyUpdate, findSameVersion, type Family, settleNewVersion, familiesWithTwoOn, familyKey, versionFrom, cleanName, toolReleaseFamily, toolReleaseKeys } from "./families";
+import { activateVersion, droppedAppHalves, families, familyOf, renameFamily, familyUpdate, findSameVersion, type Family, settleNewVersion, familiesWithTwoOn, familyKey, versionFrom, cleanName, toolReleaseFamily, toolReleaseKeys } from "./families";
 import { lineFile, lineName, lineOfFile, newestInLine, onlyLine, otherLineFiles, splitPage } from "./nexusLines";
 import { cleanChoices, hasFomod, PageColumnsKey } from "./pageColumns";
 import { childName, gatherGroups, groupOfFamily, groupToggle, pageGroups, setFamiliesOn, type PageGroup } from "./pageGroups";
@@ -2424,6 +2424,9 @@ async function detailAction(action: string, id: string): Promise<void> {
     case "rename":
       await renameCommand(mod);
       break;
+    case "switchVersion":
+      await switchVersionCommand(mod);
+      break;
     case "takeOut":
       await takeOutCommand({ mod });
       break;
@@ -2532,9 +2535,13 @@ async function addFromWork(source: string, preset?: AddPreset): Promise<ModInfo 
     const settled = settleNewVersion(library, mod);
     if (settled.replaced) {
       log.appendLine(`  a new version of ${settled.replaced.name}: takes the place of ${settled.replaced.version || "the earlier one"}, which is off now`);
-      if (!preset?.quiet) void vscode.window.showInformationMessage(`${mod.name} ${mod.version} is a new version of ${settled.replaced.name} ${settled.replaced.version}. It takes its place${mod.enabled ? " and is on" : ""}; ${settled.replaced.version || "the earlier one"} stays in the library, off. Pick it from the version list to go back.`);
+      const dropped = droppedAppHalves(settled.replaced, mod);
+      if (dropped.length) log.appendLine(`  it has no ${dropped.join(" and no ")}, which ${settled.replaced.version || "the earlier one"} had`);
+      const droppedNote = dropped.length ? ` It has no ${dropped.join(" and no ")}, which ${settled.replaced.version || "the earlier one"} had, so that part leaves the game at the next deploy.` : "";
+      const text = `${mod.name} ${mod.version} is a new version of ${settled.replaced.name} ${settled.replaced.version}. It takes its place${mod.enabled ? " and is on" : ""}; ${settled.replaced.version || "the earlier one"} stays in the library, off.${droppedNote} Switch version... (in the mod's details or right-click menu) goes back to it.`;
+      if (!preset?.quiet) void (dropped.length ? vscode.window.showWarningMessage(text) : vscode.window.showInformationMessage(text));
     } else if (settled.older && !preset?.quiet) {
-      void vscode.window.showInformationMessage(`${mod.name} ${mod.version} is older than ${settled.older.version}, so it was added switched off. Pick it from the version list to use it.`);
+      void vscode.window.showInformationMessage(`${mod.name} ${mod.version} is older than ${settled.older.version}, so it was added switched off. Switch version... (in the mod's details or right-click menu) puts it in use.`);
     }
     if (c.unplaced.length) {
       log.appendLine(`  not placed: ${c.unplaced.join(", ")}`);
@@ -2610,9 +2617,9 @@ async function addFomodFrom(source: string, isFile: boolean, folder: string, pre
     if (!preset?.quiet) void vscode.window.showInformationMessage(`${label} is installed again with the options picked. Deploy to put it in the game.`);
   } else if (r.replaced) {
     log.appendLine(`  a new version of ${r.replaced.name}: takes the place of ${r.replaced.version || "the earlier one"}, which is off now`);
-    if (!preset?.quiet) void vscode.window.showInformationMessage(`${label} is a new version of ${[r.replaced.name, r.replaced.version].filter(Boolean).join(" ")}${saved ? ", installed with your saved options" : ""}. It takes its place${mod.enabled ? " and is on" : ""}; ${r.replaced.version || "the earlier one"} stays in the library, off. Pick it from the version list to go back.`);
+    if (!preset?.quiet) void vscode.window.showInformationMessage(`${label} is a new version of ${[r.replaced.name, r.replaced.version].filter(Boolean).join(" ")}${saved ? ", installed with your saved options" : ""}. It takes its place${mod.enabled ? " and is on" : ""}; ${r.replaced.version || "the earlier one"} stays in the library, off. Switch version... (in the mod's details or right-click menu) goes back to it.`);
   } else if (r.older && !preset?.quiet) {
-    void vscode.window.showInformationMessage(`${label} is older than ${r.older.version}, so it was added switched off. Pick it from the version list to use it.`);
+    void vscode.window.showInformationMessage(`${label} is older than ${r.older.version}, so it was added switched off. Switch version... (in the mod's details or right-click menu) puts it in use.`);
   }
   if (r.unplaced.length) {
     log.appendLine(`  not placed: ${r.unplaced.join(", ")}`);
@@ -4261,7 +4268,7 @@ async function updateModCommand(mod: ModInfo | undefined): Promise<void> {
     latest = newest?.version;
   }
   if (!fileId || !latest || !versionNewer(latest, newestHere)) {
-    void vscode.window.showInformationMessage(`${fam.name} ${newestHere} is the newest file on Nexus${fam.active.version !== newestHere ? `, and it is in the library; pick it from the version list` : ""}.`);
+    void vscode.window.showInformationMessage(`${fam.name} ${newestHere} is the newest file on Nexus${fam.active.version !== newestHere ? `, and it is in the library: Switch version... (in the mod's details or right-click menu) puts it in use` : ""}.`);
     return;
   }
   const a = await vscode.window.showInformationMessage(`Update ${fam.name} from ${fam.active.version} to ${latest}?`, { modal: true, detail: "EDGEdeck downloads the newest file into the library, puts it in this mod's place and turns this version off. The game folder changes when you deploy." }, "Update");

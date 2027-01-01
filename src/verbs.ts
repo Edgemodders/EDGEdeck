@@ -6,7 +6,7 @@ import fs from "./fsx";
 import * as os from "node:os";
 import * as path from "node:path";
 import { classify, rednodeManifest } from "./classifier";
-import { familyOf, renameFamily, settleNewVersion, versionFrom } from "./families";
+import { droppedAppHalves, familyOf, renameFamily, settleNewVersion, versionFrom } from "./families";
 import { activeFiles, defaultChoices, findFomodRoot, resolveFomod, type FomodConfig, type StepChoice, type Warning } from "./fomod";
 import { finishFomodAdd, prepareFomodAdd } from "./fomodAdd";
 import { deploy, detectChanges, modStatus, modsTouched, writeDeployReport, pendingChanges, plan, readManifest, setDeployer, undo, type Decision, type Lost } from "./deploy";
@@ -195,7 +195,8 @@ export const verbs = {
       // The version as the extension reads it: the package's manifest, else the file or folder name (REDnode-0.98.1).
       const mod = addMod(s.lib, c.placements, { name: name ?? manifest?.name ?? modName, version: manifest?.version ?? versionFrom(path.basename(source)), source: isFile ? { type: "file", path: keepDownload(s.lib, source) } : { type: "folder", path: source } });
       const settled = settleNewVersion(s.lib, mod);
-      const note = settled.replaced ? `; a new version of ${settled.replaced.name} ${settled.replaced.version}, which is off now` : settled.older ? `; older than ${settled.older.version}, so it is off` : "";
+      const dropped = settled.replaced ? droppedAppHalves(settled.replaced, mod) : [];
+      const note = settled.replaced ? `; a new version of ${settled.replaced.name} ${settled.replaced.version}, which is off now${dropped.length ? `; it has no ${dropped.join(" and no ")}, which ${settled.replaced.version || "the earlier one"} had, so that part leaves the game at the next deploy` : ""}` : settled.older ? `; older than ${settled.older.version}, so it is off` : "";
       return { data: { added: { id: mod.id, name: mod.name, version: mod.version, kinds: mod.kinds, files: mod.files.length, enabled: mod.enabled }, replaced: settled.replaced?.id, unplaced: c.unplaced }, text: `added ${mod.id} (${filesText(mod.files.length)}, ${mod.kinds.join(", ")})${note}; ${mod.enabled ? "it is on, " : ""}deploy to put it in the game${c.unplaced.length ? `; not placed: ${c.unplaced.join(", ")}` : ""}` };
     } finally {
       if (temp) removeTemp(temp);
