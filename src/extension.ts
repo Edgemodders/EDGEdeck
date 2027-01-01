@@ -75,6 +75,8 @@ let globalState: vscode.Memento;
 let bridge: BridgeClient | undefined;
 let bridgeExe = "";
 let scanTimer: NodeJS.Timeout | undefined;
+/** A change came while nobody looked at this window: its archive scan waits (queueScan). */
+let scanWaiting = false;
 let state: { plan?: Plan; changes: Change[]; archive?: ArchiveConflictSummary; version?: string; bridgeInfo?: string; bridgeUpdate?: string; setup: SetupStep[]; nxmHandler?: string; edgemodsHandler?: string; vortexMods: number; strays: Map<string, Stray>; unknown: Unknown[] } = { changes: [], setup: [], vortexMods: 0, strays: new Map(), unknown: [] };
 
 /** The game folder's listings for the stray scan, read again when the deploy record or the game changes. */
@@ -117,6 +119,10 @@ export function activate(context: vscode.ExtensionContext): EDGEdeckApi {
     status,
     tree,
     { dispose: () => bridge?.stop() },
+    // A scan that waited for this window to be looked at (queueScan).
+    vscode.window.onDidChangeWindowState(() => scanIfWaiting()),
+    tree.onDidChangeVisibility(() => scanIfWaiting()),
+    vscode.window.tabGroups.onDidChangeTabs(() => scanIfWaiting()),
     // REDcode's Stop REDbridge (#24): end this window's REDbridge when it is not in use.
     answerFree(
       () => bridge,
@@ -1132,9 +1138,34 @@ function refresh(): void {
   updateConflicts();
   void updatePage();
   updateChanges();
-  clearTimeout(scanTimer);
-  scanTimer = setTimeout(() => void run(() => scanArchives(false)), 400);
+  queueScan();
   if (libraryStepsChanged()) void run(() => refreshSetup());
+}
+
+/**
+ * The archive scan after a change, only in a window someone is looking at: focused, with the Mods view or one of
+ * EDGEdeck's tabs showing. A library change reaches every open window (the watcher), and each scan starts a REDbridge
+ * of about 1 GB (EDGEweb, 2027-01-01: 18 windows, one change, 9 GB). The others scan when they are looked at again.
+ */
+function queueScan(): void {
+  clearTimeout(scanTimer);
+  if (!lookedAt()) {
+    scanWaiting = true;
+    return;
+  }
+  scanWaiting = false;
+  scanTimer = setTimeout(() => void run(() => scanArchives(false)), 400);
+}
+
+function lookedAt(): boolean {
+  if (!vscode.window.state.focused) return false;
+  if (tree.visible) return true;
+  return vscode.window.tabGroups.all.some((g) => g.activeTab?.input instanceof vscode.TabInputWebview && /edgedeck\./i.test(g.activeTab.input.viewType));
+}
+
+/** A scan that waited runs once the window is looked at. */
+function scanIfWaiting(): void {
+  if (scanWaiting && lookedAt()) queueScan();
 }
 
 /**

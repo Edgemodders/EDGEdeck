@@ -13,6 +13,10 @@ How to keep it:
 
 ## Unreleased
 
+**Fixed**
+
+- A change to the library, from any window, the command line or an assistant, made every open VS Code window read the archives again, each with a REDbridge of its own (about 1 GB each). Now only the window you are looking at reads them; the others wait until you look at them
+
 ## 0.38.0 (2027-01-01)
 
 <!-- nexus
