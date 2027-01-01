@@ -115,7 +115,7 @@ assert.equal(core.rednodePackageId({ files: c.placements.map((p) => p.to) }), "s
 {
   const both = { files: cls("phone-app", "StreetLog").placements.map((p) => p.to) };
   const page = { files: c.placements.map((p) => p.to) };
-  assert.deepEqual(core.droppedAppHalves(both, page), ["its REDnode package"], "a page-only version drops the package");
+  assert.deepEqual(core.droppedAppHalves(both, page), ["REDnode package"], "a page-only version drops the package");
   assert.deepEqual(core.droppedAppHalves(page, both), []);
   assert.deepEqual(core.droppedAppHalves({ files: ["r6/scripts/a.reds"] }, page), [], "not an app: nothing said");
 }

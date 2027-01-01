@@ -43,8 +43,8 @@ export function droppedAppHalves(old: Pick<ModInfo, "files">, now: Pick<ModInfo,
   if (!rednodePackageId(old) || !rednodePackageId(now)) return [];
   const has = (m: Pick<ModInfo, "files">, dir: string) => m.files.some((f) => f.toLowerCase().startsWith(`red4ext/plugins/rednode/${dir}/`));
   return [
-    ...(has(old, "apps") && !has(now, "apps") ? ["its REDnode package"] : []),
-    ...(has(old, "mobile-apps") && !has(now, "mobile-apps") ? ["its phone page"] : []),
+    ...(has(old, "apps") && !has(now, "apps") ? ["REDnode package"] : []),
+    ...(has(old, "mobile-apps") && !has(now, "mobile-apps") ? ["phone page"] : []),
   ];
 }
 
