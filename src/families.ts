@@ -35,10 +35,10 @@ export function baseName(name: string): string {
     .trim();
 }
 
-/** A REDnode package's id, from where its manifest deploys: red4ext/plugins/REDnode/apps/<id>/rednode-app.json. */
+/** A REDnode package's id, from where its manifest deploys: red4ext/plugins/REDnode/apps/<id>/ (or mobile-apps/<id>/, a phone app's page). */
 export function rednodePackageId(mod: Pick<ModInfo, "files">): string | undefined {
   const manifest = singleRednodeApp(mod.files);
-  return manifest ? /^red4ext\/plugins\/REDnode\/apps\/([^/]+)\//i.exec(manifest)![1].toLowerCase() : undefined;
+  return manifest ? /^red4ext\/plugins\/REDnode\/(?:mobile-)?apps\/([^/]+)\//i.exec(manifest)![1].toLowerCase() : undefined;
 }
 
 /**

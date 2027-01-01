@@ -57,8 +57,9 @@ function knownPath(segments: string[]): { to: string; kind: ModKind } | undefine
         if (next === "storages") return { to: rest, kind: "config" };
         break;
       case "red4ext":
-        // A REDnode package lives in REDnode's apps folder; REDnode itself is a framework.
-        if (next === "plugins" && lower(segments[i + 2] ?? "") === "rednode" && lower(segments[i + 3] ?? "") === "apps" && segments.length > i + 5) return { to: rest, kind: "rednode" };
+        // A REDnode package lives in REDnode's apps folder, and an EDGEmobile phone app's page in mobile-apps;
+        // REDnode itself is a framework.
+        if (next === "plugins" && lower(segments[i + 2] ?? "") === "rednode" && ["apps", "mobile-apps"].includes(lower(segments[i + 3] ?? "")) && segments.length > i + 5) return { to: rest, kind: "rednode" };
         if (next === "plugins") return { to: rest, kind: FrameworkPlugins.has(lower(segments[i + 2] ?? "")) ? "framework" : "red4ext" };
         if (FrameworkFiles.has(file) || file === "config.ini") return { to: rest, kind: "framework" };
         break;
@@ -130,17 +131,26 @@ export function rednodeManifest(placements: Placement[]): { id: string; name?: s
   }
 }
 
+const AppManifest = /^red4ext\/plugins\/REDnode\/(?:apps\/[^/]+\/rednode-app|mobile-apps\/[^/]+\/mobile-app)\.json$/i;
+
 /**
- * The deploy path of the one app's rednode-app.json when these files are a single REDnode app and
- * nothing else. REDnode itself ships with apps of its own (REDnode.dll, host/, apps/ask-mod, ...), and
- * a project can carry a copy of an app beside its own files (a TestMod with EDGEbuilder in it): neither
- * is that app's package, so neither is named or grouped as it.
+ * The deploy path of the one app's manifest when these files are a single REDnode app and nothing else: its
+ * apps/<id>/ folder (rednode-app.json), its EDGEmobile phone page in mobile-apps/<id>/ (mobile-app.json), or both
+ * halves with the same id; the rednode-app.json when there is one. REDnode itself ships with apps of its own
+ * (REDnode.dll, host/, apps/ask-mod, ...), and a project can carry a copy of an app beside its own files (a TestMod
+ * with EDGEbuilder in it): neither is that app's package, so neither is named or grouped as it.
  */
 export function singleRednodeApp(paths: string[]): string | undefined {
-  const manifests = paths.filter((f) => /^red4ext\/plugins\/REDnode\/apps\/[^/]+\/rednode-app\.json$/i.test(f));
-  if (manifests.length !== 1) return undefined;
-  const folder = manifests[0].slice(0, -"rednode-app.json".length).toLowerCase();
-  return paths.every((f) => f.toLowerCase().startsWith(folder)) ? manifests[0] : undefined;
+  const manifests = paths.filter((f) => AppManifest.test(f));
+  const ids = new Set(manifests.map((f) => f.split("/")[4].toLowerCase()));
+  if (ids.size !== 1) return undefined;
+  const [id] = ids;
+  const inside = (f: string) => {
+    const s = f.toLowerCase().split("/");
+    return s.length > 5 && s[0] === "red4ext" && s[1] === "plugins" && s[2] === "rednode" && (s[3] === "apps" || s[3] === "mobile-apps") && s[4] === id;
+  };
+  if (!paths.every(inside)) return undefined;
+  return manifests.find((f) => /\/apps\//i.test(f)) ?? manifests[0];
 }
 
 /** The package id from a REDnode manifest, or undefined when the file is not one. */
@@ -165,6 +175,7 @@ export function classify(root: string, modName: string): Classification {
   const cetDirs = new Map<string, string>();
   const redmodDirs = new Map<string, string>();
   const rednodeDirs = new Map<string, string>();
+  const mobileDirs = new Map<string, string>();
   for (const f of files) {
     const dir = path.dirname(f);
     const base = lower(path.basename(f));
@@ -178,6 +189,10 @@ export function classify(root: string, modName: string): Classification {
     if (base === "rednode-app.json" && !knownPath(path.relative(root, f).split(/[\\/]/))) {
       // The manifest names the package; the folder it sits in is the package, wherever it is in the zip.
       rednodeDirs.set(dir, rednodeId(f) ?? folderName(relDir ? path.basename(dir) : safeName));
+    }
+    if (base === "mobile-app.json" && !knownPath(path.relative(root, f).split(/[\\/]/))) {
+      // An EDGEmobile phone app's page: the same, into REDnode's mobile-apps folder.
+      mobileDirs.set(dir, rednodeId(f) ?? folderName(relDir ? path.basename(dir) : safeName));
     }
   }
   const under = (f: string, dirs: Map<string, string>): [string, string] | undefined => {
@@ -215,6 +230,12 @@ export function classify(root: string, modName: string): Classification {
     const rednode = under(f, rednodeDirs);
     if (rednode) {
       placements.push({ from: f, to: `red4ext/plugins/REDnode/apps/${rednode[0]}/${rednode[1]}`, kind: "rednode" });
+      placed.add(f);
+      continue;
+    }
+    const mobile = under(f, mobileDirs);
+    if (mobile) {
+      placements.push({ from: f, to: `red4ext/plugins/REDnode/mobile-apps/${mobile[0]}/${mobile[1]}`, kind: "rednode" });
       placed.add(f);
       continue;
     }

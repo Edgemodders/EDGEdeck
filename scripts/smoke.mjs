@@ -59,6 +59,12 @@ write(path.join(src, "rednode", "edgebuilder", "mod.mjs"));
 write(path.join(src, "rednode", "edgebuilder", "node_modules", "dep", "index.js"));
 write(path.join(src, "rednode-rooted", "red4ext", "plugins", "REDnode", "apps", "coords", "rednode-app.json"), '{"id":"coords"}');
 write(path.join(src, "rednode-rooted", "red4ext", "plugins", "REDnode", "apps", "coords", "index.html"));
+// An EDGEmobile phone app, both halves (the EDGEphone tutorial's StreetLog-0.1.0.zip), and the phone page alone, loose.
+for (const [rel, text] of [["apps/street-log/rednode-app.json", '{"id":"street-log","name":"Street Log","version":"0.1.0"}'], ["apps/street-log/mod.mjs"], ["mobile-apps/street-log/mobile-app.json", '{"id":"street-log","name":"Street Log","version":"0.1.0","package":"street-log"}'], ["mobile-apps/street-log/index.html"], ["mobile-apps/street-log/app.js"]]) {
+  write(path.join(src, "phone-app", "red4ext", "plugins", "REDnode", ...rel.split("/")), text);
+}
+write(path.join(src, "phone-page", "StreetLog", "mobile-app.json"), '{"id":"street-log","name":"Street Log","version":"0.1.1"}');
+write(path.join(src, "phone-page", "StreetLog", "index.html"));
 write(path.join(src, "rednode-itself", "red4ext", "plugins", "REDnode", "REDnode.dll"));
 write(path.join(src, "rednode-itself", "red4ext", "plugins", "REDnode", "host", "REDnode-overlay.exe"));
 // HUD Painter's layout (Nexus 14935): Codeware storage JSON beside the usual folders; plus an r6 folder
@@ -96,6 +102,17 @@ assert.deepEqual(c.placements.map((p) => p.to).sort(), [
 c = cls("rednode-rooted", "Coords");
 assert.deepEqual(c.kinds, ["rednode"]);
 assert.ok(c.placements.every((p) => p.to.startsWith("red4ext/plugins/REDnode/apps/coords/")));
+c = cls("phone-app", "StreetLog-0.1.0");
+assert.deepEqual(c.kinds, ["rednode"], "a phone app's two halves are a REDnode app, not a framework");
+assert.equal(c.placements.length, 5);
+assert.deepEqual(core.rednodeManifest(c.placements), { id: "street-log", name: "Street Log", version: "0.1.0" });
+assert.equal(core.rednodePackageId({ files: c.placements.map((p) => p.to) }), "street-log");
+c = cls("phone-page", "StreetLog page");
+assert.deepEqual(c.kinds, ["rednode"]);
+assert.deepEqual(c.placements.map((p) => p.to).sort(), ["red4ext/plugins/REDnode/mobile-apps/street-log/index.html", "red4ext/plugins/REDnode/mobile-apps/street-log/mobile-app.json"], "a loose phone page goes into mobile-apps under its id");
+assert.deepEqual(core.rednodeManifest(c.placements), { id: "street-log", name: "Street Log", version: "0.1.1" });
+assert.equal(core.rednodePackageId({ files: c.placements.map((p) => p.to) }), "street-log", "the page alone is the same family");
+assert.equal(core.singleRednodeApp(["red4ext/plugins/REDnode/apps/a/rednode-app.json", "red4ext/plugins/REDnode/mobile-apps/b/mobile-app.json"]), undefined, "two ids are not one app");
 c = cls("rednode-itself", "REDnode");
 assert.deepEqual(c.kinds, ["framework"], "REDnode itself is a framework, not a package");
 c = cls("loose", "Loose");
