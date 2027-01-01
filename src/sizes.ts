@@ -76,6 +76,13 @@ export function librarySize(lib: Library): LibrarySize {
   };
 }
 
+/** An ISO time as the player's own date (a UTC slice is a day off late in the evening). */
+export function localDay(iso: string | undefined): string {
+  const d = new Date(iso ?? "");
+  if (isNaN(d.getTime())) return (iso ?? "").slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 /** "1 file", "2 files", "1,234 files". */
 export function filesText(n: number): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? "file" : "files"}`;

@@ -6,6 +6,7 @@ import type { ArchiveConflictSummary } from "./conflicts";
 import type { Plan } from "./deploy";
 import type { ModInfo } from "./library";
 import type { Need } from "./requirements";
+import { localDay } from "./sizes";
 
 export interface DetailData {
   mod: ModInfo;
@@ -40,13 +41,6 @@ const NeedWords: Record<Need["state"], [string, string]> = {
   dlc: ["ok", "in the game"],
   dlcMissing: ["warn", "not in this game folder"],
 };
-
-/** An ISO time as the player's own date (a UTC slice is a day off late in the evening). */
-function localDay(iso: string | undefined): string {
-  const d = new Date(iso ?? "");
-  if (isNaN(d.getTime())) return (iso ?? "").slice(0, 10);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 /** What the mod's FOMOD installer was given: "Choose Your Version: Hyst EBB". A step and group of one name are said once. */
 function optionsLine(mod: ModInfo): string {

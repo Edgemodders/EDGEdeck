@@ -30,7 +30,7 @@ import { FolderListings, moveOutOfGame, strays, takenOutFolder, unknownInGame, t
 import { loadRequirements, needsCount, needsOf, refreshRequirements, saveRequirements, walkRequirements, walkSummary, type RequirementsCache, type Walk, type WalkItem } from "./requirements";
 import { ModsPage, type PageMessage, type PageRow } from "./modsPage";
 import { addSection, deleteSection, moveGroupInSection, moveInSection, moveSection, placeGroupNextTo, placeNextTo, putInSection, renameSection, sectionNameOf, sectionNameProblem, sectionsOf, setSectionOn } from "./sections";
-import { filesText, formatBytes, forgetSizes, librarySize, modSize } from "./sizes";
+import { filesText, formatBytes, forgetSizes, librarySize, localDay, modSize } from "./sizes";
 import { edgemodsMods, installMods, type EdgemodsMod, type InstalledItem, type InstallItem, type InstallResult } from "./installMods";
 import { ExtensionReplacedError, findSevenZip, removeTemp, unpackOrCopy } from "./extract";
 import { findGame, gameRunning, gameVersion, isGameFolder, launchTarget, playerEnv, steamLibraries } from "./game";
@@ -2171,7 +2171,7 @@ async function switchVersionCommand(mod: ModInfo | undefined): Promise<void> {
   if (!mod || !library) return;
   const fam = familyOf(library, mod);
   const items = [
-    ...fam.mods.map((m) => ({ label: m.version || "(no version)", description: m.id === fam.active.id ? "active" : "", detail: `added ${m.added.slice(0, 10)}, ${filesText(m.files.length)}`, mod: m })),
+    ...fam.mods.map((m) => ({ label: m.version || "(no version)", description: m.id === fam.active.id ? "active" : "", detail: `added ${localDay(m.added)}, ${filesText(m.files.length)}`, mod: m })),
     ...(fam.update ? [{ label: `$(cloud-download) Get ${fam.update.version} from Nexus`, description: "", detail: "Downloads it into the library and makes it active", mod: undefined }] : []),
   ];
   if (items.length === 1) {

@@ -642,6 +642,11 @@
           "group": "1_open@1"
         },
         {
+          "command": "edgedeck.switchVersion",
+          "when": "view == edgedeck.mods && viewItem =~ /^mod(Nexus)?$/",
+          "group": "2_version@0"
+        },
+        {
           "command": "edgedeck.rename",
           "when": "view == edgedeck.mods && viewItem =~ /^mod(Nexus)?$/",
           "group": "9_remove@0"
