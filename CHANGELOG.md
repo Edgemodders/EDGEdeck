@@ -13,6 +13,19 @@ How to keep it:
 
 ## Unreleased
 
+## 0.38.0 (2027-01-01)
+
+<!-- nexus
+Changed: Connect an Assistant also connects five more assistant apps, by an entry in their own settings file
+Changed: The game's version is read from the game itself, about 2 seconds sooner than before
+Changed: Other EDGE tools can install their own releases through EDGEdeck
+Fixed: REDbridge ends after 5 idle minutes, and when REDcode's Stop REDbridge asks (about 1 GB each)
+Fixed: An EDGEmobile phone app is a mod under Mods, not a framework
+Fixed: Keep the changed file deleted it when its mod was off; now it stays in the game
+Fixed: The mod's details have Switch version..., and the right-click menu has it too
+Fixed: "1 file", not "1 files"; Switch version shows your own day, not UTC
+-->
+
 **Changed**
 
 - **Connect an Assistant (MCP)...** also connects **Claude Desktop**, **Gemini CLI**, **Cursor**, **Windsurf** and **OpenCode** when they are on the PC: their Connect row writes EDGEdeck's entry, with your library, into that app's own settings file, after keeping a copy of the file beside it (`<file>.<time>.edgedeck-backup`), and every other entry stays. A file with comments in it, or one EDGEdeck cannot write, is left as it was, with the entry to copy. Each app also has **Copy the ... entry**
