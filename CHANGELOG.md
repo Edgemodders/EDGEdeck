@@ -13,10 +13,29 @@ How to keep it:
 
 ## Unreleased
 
+## 0.38.1 (2027-01-01)
+
+<!-- nexus
+Changed: Connect an Assistant also connects five more assistant apps, by an entry in their own settings file
+Changed: The game's version is read from the game itself, about 2 seconds sooner than before
+Changed: Other EDGE tools can install their own releases through EDGEdeck
+Fixed: REDbridge ends after 5 idle minutes, and when REDcode's Stop REDbridge asks (about 1 GB each)
+Fixed: After a library change only the window you look at reads the archives, not every open window
+Fixed: An EDGEmobile phone app is a mod under Mods, not a framework
+Fixed: Keep the changed file deleted it when its mod was off; now it stays in the game
+Fixed: The mod's details have Switch version..., and the right-click menu has it too
+Fixed: Another window no longer reads a library file half written
+Fixed: "1 file", not "1 files"; Switch version shows your own day, not UTC
+-->
+
 **Fixed**
 
 - A change to the library, from any window, the command line or an assistant, made every open VS Code window read the archives again, each with a REDbridge of its own (about 1 GB each). Now only the window you are looking at reads them; the others wait until you look at them
 - Another window could read a loadout, `library.json` or a mod's `mod.json` while it was being written and say "Unexpected end of JSON input": each is now written whole, then put in place
+
+**Other**
+
+- 0.38.0 reached only the VS Code Marketplace: Open VSX was down for maintenance and stopped the release. 0.38.1 brings 0.38.0's changes (https://edgemodders.github.io/EDGEdeck/changelog.html) to npm, the GitHub release and Nexus Mods, and to Open VSX once it takes releases again
 
 ## 0.38.0 (2027-01-01)
 

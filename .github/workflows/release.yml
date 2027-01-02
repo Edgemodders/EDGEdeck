@@ -27,7 +27,7 @@
 #                                               already done.
 #
 # A release publishes to the VS Code Marketplace (VSCE_PAT) and Open VSX (OVSX_PAT, skipped while that
-# secret is not set), publishes the MCP server and CLI to npm as @edgemodders/edgedeck-mcp at the same
+# secret is not set; a failure there is a warning, not a stop), publishes the MCP server and CLI to npm as @edgemodders/edgedeck-mcp at the same
 # version (NPM_TOKEN), and makes the GitHub release with the .vsix, the Nexus Mods zip
 # (scripts/nexus-zip.mjs) and the version's CHANGELOG.md section as notes (scripts/release-notes.mjs).
 # The tokens are Edgemodders organisation secrets (NEXUS_KEY shared with REDnode's, EDGEmat's and
@@ -164,7 +164,12 @@ jobs:
             echo "::warning::OVSX_PAT is not set; not published to Open VSX"
             exit 0
           fi
-          npx ovsx publish "dist/edgedeck-${VERSION}.vsix" --pat "${OVSX_PAT}" --skip-duplicate
+          # Open VSX failing no longer stops npm, the GitHub release and Nexus (2027-01-01: Open VSX asked for the
+          # publisher agreement to be signed again and was down for maintenance). The run then says so as a
+          # warning; a later run publishes this version there, since the other stores skip what is out.
+          if ! npx ovsx publish "dist/edgedeck-${VERSION}.vsix" --pat "${OVSX_PAT}" --skip-duplicate; then
+            echo "::warning::Not published to Open VSX: see the step's output. Run the release again once Open VSX takes it."
+          fi
 
       - name: npm (@edgemodders/edgedeck-mcp)
         if: env.RELEASE == 'true'
