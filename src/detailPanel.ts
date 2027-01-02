@@ -71,11 +71,21 @@ function siteLink(x: Need): string {
 function needsSection(d: DetailData): string {
   const n = d.needs;
   if (!n) return "";
+  // What its EDGEmods release declares (#25) is known without asking Nexus: its own table, before Nexus's part.
+  const declared = n.needs.filter((x) => x.declared);
+  const declaredPart = declared.length ? `${needsTable(declared)}<p class="dim">As its EDGEmods release declares it.</p>` : "";
+  // A mod with no Nexus id has nothing for Nexus to check.
+  if (!d.mod.source.modId) return declaredPart ? `<h2>Needs</h2>${declaredPart}` : "";
+  const nexus = n.needs.filter((x) => !x.declared);
   const button = `<div class="bar"><button data-action="requirements" title="Ask Nexus what it needs, down every level, and get what is missing">Check requirements</button></div>`;
-  if (n.unknown) return `<h2>Needs</h2><p class="dim">Nexus does not know this mod's page (checked ${esc(localDay(n.checked))}): it may be hidden or removed.</p>${button}`;
-  if (!n.checked) return `<h2>Needs</h2><p class="dim">Not checked yet.</p>${button}`;
-  if (!n.needs.length) return `<h2>Needs</h2><p class="dim">Nothing else, as Nexus listed it on ${esc(localDay(n.checked))}.</p>${button}`;
-  const rows = n.needs
+  if (n.unknown) return `<h2>Needs</h2>${declaredPart}<p class="dim">Nexus does not know this mod's page (checked ${esc(localDay(n.checked))}): it may be hidden or removed.</p>${button}`;
+  if (!n.checked) return `<h2>Needs</h2>${declaredPart}<p class="dim">${declaredPart ? "Nexus's list: not checked yet." : "Not checked yet."}</p>${button}`;
+  if (!nexus.length) return `<h2>Needs</h2>${declaredPart}<p class="dim">Nothing else, as Nexus listed it on ${esc(localDay(n.checked))}.</p>${button}`;
+  return `<h2>Needs</h2>${declaredPart}${needsTable(nexus)}<p class="dim">As Nexus listed it on ${esc(localDay(n.checked))}. Check requirements also looks at what these need in turn.</p>${button}`;
+}
+
+function needsTable(needs: Need[]): string {
+  const rows = needs
     .map((x) => {
       const [cls, word] = NeedWords[x.state];
       // The name opens the mod's own page when the library has it; the site is its own column.
@@ -85,7 +95,7 @@ function needsSection(d: DetailData): string {
       return `<tr><td>${name}${x.notes ? `<div class="dim">${esc(x.notes)}</div>` : ""}</td><td>${version}</td><td class="${cls}">${x.state === "on" || x.state === "dlc" ? "&#10003; " : ""}${word}</td><td>${siteLink(x)}</td></tr>`;
     })
     .join("");
-  return `<h2>Needs</h2><table><thead><tr><th>Mod</th><th title="The version in your library">Version</th><th>Here</th><th>From</th></tr></thead><tbody>${rows}</tbody></table><p class="dim">As Nexus listed it on ${esc(localDay(n.checked))}. Check requirements also looks at what these need in turn.</p>${button}`;
+  return `<table><thead><tr><th>Mod</th><th title="The version in your library">Version</th><th>Here</th><th>From</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function fmt(n: number): string {

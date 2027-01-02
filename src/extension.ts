@@ -3864,7 +3864,10 @@ function unmetNeeds(result: DeployResult): { text: string; off: string[] } {
   const all = families(library);
   const lines: string[] = [];
   const off = new Set<string>();
-  for (const id of modsTouched(result)) {
+  // A deploy that changed nothing answers "is it all set?": then every mod that is on is looked at, so a warning missed
+  // the first time (it hides by itself) comes again (EDGEweb's test 77, 2027-01-02).
+  const ids = result.changes.length ? modsTouched(result) : library.mods.filter((m) => m.enabled).map((m) => m.id);
+  for (const id of ids) {
     const mod = library.mods.find((m) => m.id === id);
     if (!mod?.enabled) continue;
     const unmet = (modNeeds(library, requirementsCache, mod, settings().gamePath, all)?.needs ?? []).filter((n) => n.state === "off" || n.state === "missing");

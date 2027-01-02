@@ -210,6 +210,8 @@ export interface Need {
   version?: string;
   /** That version's mod id, to open its page. */
   id?: string;
+  /** Declared by the mod's own release (an EDGEmods release's `needs`, #25), not listed by Nexus. */
+  declared?: boolean;
 }
 
 /** A mod's own requirements (one level) and what the library and the game have of each. From the cache only. */
@@ -253,8 +255,8 @@ export function declaredNeeds(lib: Library, mod: ModInfo, all?: Family[]): Need[
       const byName = fw ? [frameworkFamily(lib, fw, fams)].filter((f): f is Family => !!f) : fams.filter((f) => f.name.trim().toLowerCase() === name);
       fam = byName.find((f) => f.on) ?? byName[0];
     }
-    if (fam) return { name: fam.name, state: fam.on ? ("on" as const) : ("off" as const), modId: id ?? 0, url: d.url, family: fam.key, version: fam.active.version, id: fam.active.id };
-    return { name: d.name, state: id ? ("missing" as const) : ("outside" as const), modId: id ?? 0, url: d.url };
+    if (fam) return { name: fam.name, state: fam.on ? ("on" as const) : ("off" as const), modId: id ?? 0, url: d.url, family: fam.key, version: fam.active.version, id: fam.active.id, declared: true };
+    return { name: d.name, state: id ? ("missing" as const) : ("outside" as const), modId: id ?? 0, url: d.url, declared: true };
   });
 }
 
