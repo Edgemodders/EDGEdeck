@@ -28,6 +28,12 @@ export interface InstallItem {
   name: string;
   /** EDGEmods ids of the mods it needs, all earlier in the list. Stored, not checked yet. */
   requires: string[];
+  /**
+   * What it needs from outside EDGEmods, as the modder declared it (#25, since 0.39.0): a name and a link, usually a
+   * Nexus mod page. Stored with the mod; EDGEdeck matches each to the library and warns at deploy when one is off or
+   * missing. An older EDGEdeck ignores the field.
+   */
+  needs?: { name: string; url: string }[];
   /** For a mod with a FOMOD installer, as the CLI and MCP `add` take them; without, the installer opens. */
   fomodChoices?: StepChoice[];
   /** The option folder to use, as `add` takes it; without, EDGEdeck asks. */
@@ -149,6 +155,9 @@ function checkItem(item: InstallItem, i: number): void {
   if (item.requires !== undefined && !(Array.isArray(item.requires) && item.requires.every((r) => typeof r === "string"))) {
     throw new StepError("check", `${item.modId}: requires must be a list of EDGEmods ids.`);
   }
+  if (item.needs !== undefined && !(Array.isArray(item.needs) && item.needs.every((n) => n && typeof n.name === "string" && n.name.trim() && typeof n.url === "string"))) {
+    throw new StepError("check", `${item.modId}: needs must be a list of { name, url }.`);
+  }
 }
 
 /** The version of this EDGEmods mod the library has at this release, if any. */
@@ -173,6 +182,7 @@ async function installItem(lib: Library, item: InstallItem, hooks: InstallHooks,
     path: first,
     ...(item.files.length > 1 ? { paths: item.files.map((_, i) => keptPath(lib, item, i)) } : {}),
     requires: item.requires ?? [],
+    ...(item.needs?.length ? { needs: item.needs.map((n) => ({ name: n.name.trim(), url: n.url.trim() })) } : {}),
   });
   // Keep the downloads first, so a FOMOD's source and every mod's kept copy point at the library's own.
   const keptFiles: string[] = [];

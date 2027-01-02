@@ -13,6 +13,14 @@ How to keep it:
 
 ## Unreleased
 
+**New**
+
+- A mod installed from EDGEmods keeps what its release says it needs from outside EDGEmods (such as Cyber Engine Tweaks from Nexus Mods). EDGEdeck finds each in your library by its Nexus page or its name: the row says `needs N mods` while one is off or missing, the mod's details list them, and a deploy that puts the mod in the game says what it lacks, with **Turn them on**. `edgedeck requirements` and the assistants' `edgedeck_requirements` list them too: https://github.com/Edgemodders/EDGEdeck/issues/25
+
+**Changed**
+
+- A deploy that puts in a mod whose Nexus requirements are off or missing now says so in its message, with **Turn them on** for the ones in the library
+
 ## 0.38.1 (2027-01-01)
 
 <!-- nexus

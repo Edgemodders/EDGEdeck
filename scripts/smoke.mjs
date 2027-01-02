@@ -2521,7 +2521,36 @@ console.log("undo: ok");
   assert.equal(fm.source.type, "edgemods");
   assert.ok(fm.fomod, "the choices are kept for its updates");
   assert.ok(fm.source.path.includes(path.join("downloads", "edgemods", "fomod-mod")), fm.source.path);
-  console.log("installMods: ok");
+
+  // Needs from outside EDGEmods (#25): stored, matched by the Nexus id (CET, a framework, by its files) or by name, and
+  // counted while off or missing; a link that is no Nexus page and matches nothing is listed, not counted.
+  const cet = pack("cet-fake", { "bin/x64/plugins/cyber_engine_tweaks.asi": "cet" });
+  res = await core.installMods(emLib, [item("cet-copy", "1.0.0", [cet])], noAsk);
+  assert.equal(res.ok, true, JSON.stringify(res));
+  const cetMod = emLib.mods.find((m) => m.id === res.installed[0].id);
+  cetMod.enabled = false;
+  core.saveMod(emLib, cetMod);
+  const needsZip = pack("needs-mod", { "bin/x64/plugins/cyber_engine_tweaks/mods/NeedsCet/init.lua": "print('EDGEmods test mod loaded')" });
+  const needs = [
+    { name: "Cyber Engine Tweaks", url: "https://www.nexusmods.com/cyberpunk2077/mods/107" },
+    { name: "Base Lib", url: "https://example.com/base-lib" },
+    { name: "Nowhere Mod", url: "https://www.nexusmods.com/cyberpunk2077/mods/999999" },
+    { name: "Some Tool", url: "https://example.com/tool" },
+  ];
+  await assert.rejects(core.installMods(emLib, [item("needs-mod", "1.0.0", [needsZip], { needs: [{ name: 3 }] })], noAsk).then((r) => (r.ok ? r : Promise.reject(new Error(r.failed.reason)))), /needs must be a list/);
+  res = await core.installMods(emLib, [item("needs-mod", "1.0.0", [needsZip], { needs })], noAsk);
+  assert.equal(res.ok, true, JSON.stringify(res));
+  const nm = emLib.mods.find((m) => m.id === res.installed[0].id);
+  assert.deepEqual(nm.source.needs, needs, "stored with the mod");
+  const emCache = { mods: {}, unknown: {} };
+  const states = () => core.declaredNeeds(emLib, nm).map((n) => [n.name, n.state]);
+  assert.deepEqual(states(), [["cet copy", "off"], ["base lib", "on"], ["Nowhere Mod", "missing"], ["Some Tool", "outside"]], "CET by its Nexus id and files, Base Lib by name");
+  assert.equal(core.needsCount(emLib, emCache, nm, game), 2, "off and missing count; outside does not");
+  assert.equal(core.modNeeds(emLib, emCache, nm, game).needs.length, 4);
+  cetMod.enabled = true;
+  core.saveMod(emLib, cetMod);
+  assert.equal(core.needsCount(emLib, emCache, nm, game), 1, "CET on: only the missing one is left");
+  console.log("installMods: ok (and needs from outside EDGEmods)");
 }
 
 // Vortex, if present on this machine: list and classify, import a sample into the temp library, never write.

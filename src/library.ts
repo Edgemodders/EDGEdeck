@@ -28,6 +28,11 @@ export interface ModSource {
   paths?: string[];
   /** For an EDGEmods release: the EDGEmods ids of the mods it needs (stored; EDGEdeck does not check them yet). */
   requires?: string[];
+  /**
+   * For an EDGEmods release: what it needs from outside EDGEmods, as its modder declared it (#25): a name and a link,
+   * usually a Nexus mod page. Matched to the library (requirements.ts, `declaredNeeds`) and warned about at deploy.
+   */
+  needs?: { name: string; url: string }[];
 }
 
 /** `mod.json`, one per mod folder. */

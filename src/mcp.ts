@@ -211,7 +211,7 @@ server.registerTool(
   "edgedeck_requirements",
   {
     title: "What a mod needs",
-    description: "The mods a Nexus mod needs, down every level, as Nexus lists them, and whether the library has each one on, off or not at all; also links outside Nexus and Phantom Liberty. Changes nothing in the library. To get the missing ones, the player uses Check requirements in the EDGEdeck extension, which downloads them (Nexus downloads for free accounts need the site's button).",
+    description: "The mods a Nexus mod needs, down every level, as Nexus lists them, and whether the library has each one on, off or not at all; also links outside Nexus and Phantom Liberty. For a mod installed from EDGEmods, also what its release declares it needs from outside EDGEmods (declared). Changes nothing in the library. To get the missing ones, the player uses Check requirements in the EDGEdeck extension, which downloads them (Nexus downloads for free accounts need the site's button).",
     inputSchema: { id: z.string().describe("A mod id from edgedeck_list, or a Nexus mod id") },
     annotations: { readOnlyHint: true, openWorldHint: true },
   },

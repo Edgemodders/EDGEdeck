@@ -228,9 +228,47 @@ export function needsOf(lib: Library, cache: RequirementsCache, modId: number | 
   for (const d of r.dlc) needs.push({ name: d, state: /phantom liberty/i.test(d) && !hasPhantomLiberty(gamePath) ? "dlcMissing" : "dlc", modId: 0 });
   return { checked: r.checked, needs };
 }
-/** How many of a mod's own Nexus requirements are missing from the library or off: the row's "needs 2 mods". */
+/** The Nexus mod id in a link to a Cyberpunk 2077 mod page, if it is one. */
+export function nexusIdOfUrl(url: string): number | undefined {
+  const m = /nexusmods\.com\/cyberpunk2077\/mods\/(\d+)/i.exec(url);
+  return m ? Number(m[1]) : undefined;
+}
+
+/**
+ * What a mod declares it needs from outside (an EDGEmods release's `needs`, #25), matched to the library: by the Nexus
+ * id in the link (a framework by its files too), else by name (a framework's or a family's, case ignored). The one on
+ * wins when several match. A need the library lacks is "missing" when its link is a Nexus page, else "outside"
+ * (EDGEdeck can't tell what it is, so it is listed, not counted).
+ */
+export function declaredNeeds(lib: Library, mod: ModInfo, all?: Family[]): Need[] {
+  const list = mod.source.needs ?? [];
+  if (!list.length) return [];
+  const fams = all ?? families(lib);
+  return list.map((d) => {
+    const id = nexusIdOfUrl(d.url);
+    let fam = id ? familyForNexusId(lib, id, fams) : undefined;
+    if (!fam) {
+      const name = d.name.trim().toLowerCase();
+      const fw = FrameworkSources.find((f) => f.name.toLowerCase() === name);
+      const byName = fw ? [frameworkFamily(lib, fw, fams)].filter((f): f is Family => !!f) : fams.filter((f) => f.name.trim().toLowerCase() === name);
+      fam = byName.find((f) => f.on) ?? byName[0];
+    }
+    if (fam) return { name: fam.name, state: fam.on ? ("on" as const) : ("off" as const), modId: id ?? 0, url: d.url, family: fam.key, version: fam.active.version, id: fam.active.id };
+    return { name: d.name, state: id ? ("missing" as const) : ("outside" as const), modId: id ?? 0, url: d.url };
+  });
+}
+
+/** A mod's needs: its Nexus requirements (from the cache) and what it declares (`declaredNeeds`), each once. */
+export function modNeeds(lib: Library, cache: RequirementsCache, mod: ModInfo, gamePath: string, all?: Family[]): { checked?: string; needs: Need[]; unknown?: boolean } | undefined {
+  const base = needsOf(lib, cache, mod.source.modId, gamePath, all);
+  const declared = declaredNeeds(lib, mod, all).filter((d) => !d.modId || !base?.needs.some((n) => n.modId === d.modId));
+  if (!declared.length) return base;
+  return { ...(base ?? {}), needs: [...(base?.needs ?? []), ...declared] };
+}
+
+/** How many of a mod's needs are missing from the library or off: the row's "needs 2 mods". */
 export function needsCount(lib: Library, cache: RequirementsCache, mod: ModInfo, gamePath: string, all?: Family[]): number {
-  const n = needsOf(lib, cache, mod.source.modId, gamePath, all);
+  const n = modNeeds(lib, cache, mod, gamePath, all);
   return n ? n.needs.filter((x) => x.state === "missing" || x.state === "off").length : 0;
 }
 

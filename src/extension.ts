@@ -28,7 +28,7 @@ import { checkFrameworks, frameworkDetail, frameworkSummary, type FrameworkCheck
 import { filterWords } from "./viewFilter";
 import { FrameworkSources, frameworkFamily, frameworkStates, latestFrameworkRelease, missingFrameworks, takeOverFromBuild, type FrameworkRelease, type FrameworkSource, type FrameworkState } from "./frameworkGet";
 import { FolderListings, moveOutOfGame, strays, takenOutFolder, unknownInGame, type Stray, type Unknown } from "./handPlaced";
-import { loadRequirements, needsCount, needsOf, refreshRequirements, saveRequirements, walkRequirements, walkSummary, type RequirementsCache, type Walk, type WalkItem } from "./requirements";
+import { loadRequirements, modNeeds, needsCount, refreshRequirements, saveRequirements, walkRequirements, walkSummary, type RequirementsCache, type Walk, type WalkItem } from "./requirements";
 import { ModsPage, type PageMessage, type PageRow } from "./modsPage";
 import { addSection, deleteSection, moveGroupInSection, moveInSection, moveSection, placeGroupNextTo, placeNextTo, putInSection, renameSection, sectionNameOf, sectionNameProblem, sectionsOf, setSectionOn } from "./sections";
 import { filesText, formatBytes, forgetSizes, librarySize, localDay, modSize } from "./sizes";
@@ -1514,7 +1514,7 @@ function detailData(mod: ModInfo) {
     update: library ? familyUpdate(library, mod) : undefined,
     review: library ? familyOf(library, mod).mods.find((m) => m.fomod?.pending)?.fomod?.pending?.version : undefined,
     versions: library ? familyOf(library, mod).mods.map((m) => ({ id: m.id, version: m.version, enabled: m.enabled })) : [],
-    needs: library ? needsOf(library, requirementsCache, mod.source.modId, settings().gamePath) : undefined,
+    needs: library ? modNeeds(library, requirementsCache, mod, settings().gamePath) : undefined,
     strays: state.strays.get(familyKey(mod))?.files.length,
     page: (() => {
       const g = library ? groupOfFamily(pageGroups(families(library)), familyKey(mod)) : undefined;
@@ -3343,9 +3343,25 @@ async function deployFlow(progress: vscode.Progress<{ message?: string; incremen
   const copyNote = result.copiesKept ? ` The older ${result.copiesKept === 1 ? "file placed by hand stays" : `${plural(result.copiesKept, "file")} placed by hand stay`} in the library, out of the game.` : "";
   const buttons = [...(report ? ["View"] : []), ...(n ? ["Show conflicts"] : []), ...(strayMsg ? ["Take out..."] : [])];
   const waitingNote = result.waiting ? ` Changes for other mods (${plural(result.waiting, "file")}) wait for the next Deploy.` : "";
-  void vscode.window.showInformationMessage(`${only && !only.enabled ? "Undeployed" : "Deployed"}${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${copyNote}${conflictNote}${redmodNote}${waitingNote}${strayMsg}`, ...buttons).then((a) => {
+  const unmet = unmetNeeds(result);
+  if (unmet.off.length) buttons.push("Turn them on");
+  const text = `${only && !only.enabled ? "Undeployed" : "Deployed"}${only ? ` ${only.name}` : ""}: ${what}. ${plural(result.modsInGame, "mod")} in the game now.${unmet.text}${copyNote}${conflictNote}${redmodNote}${waitingNote}${strayMsg}`;
+  void (unmet.text ? vscode.window.showWarningMessage(text, ...buttons) : vscode.window.showInformationMessage(text, ...buttons)).then((a) => {
     if (a === "View" && report) void vscode.commands.executeCommand("markdown.showPreview", vscode.Uri.file(report)).then(undefined, () => vscode.window.showTextDocument(vscode.Uri.file(report!)));
     else if (a === "Show conflicts") void showConflicts();
+    else if (a === "Turn them on" && library) {
+      const keys = new Set(unmet.off);
+      const fams = families(library).filter((f) => keys.has(f.key));
+      setFamiliesOn(library, fams, true);
+      log.appendLine(`Turned on what the deployed mods need: ${fams.map((f) => f.name).join(", ")}`);
+      refresh();
+      void vscode.window.showInformationMessage(`Turned on ${fams.map((f) => f.name).join(", ")}. Deploy to put ${fams.length === 1 ? "it" : "them"} in the game.`, "Deploy").then((x) => {
+        if (x)
+          void run(async () => {
+            await deployNow();
+          });
+      });
+    }
     else if (a === "Take out...")
       void run(async () => {
         await takeOutCommand({ all: true });
@@ -3838,9 +3854,32 @@ function saveRequirementsCache(): void {
   }
 }
 
+/**
+ * The mods a deploy put in the game (and on) that need something the library lacks or has off (#25): a note for the
+ * deploy message, and the families that are off, for its Turn them on button. Both kinds of need count: a Nexus mod's
+ * requirements (from the cache) and what an EDGEmods release declares.
+ */
+function unmetNeeds(result: DeployResult): { text: string; off: string[] } {
+  if (!library) return { text: "", off: [] };
+  const all = families(library);
+  const lines: string[] = [];
+  const off = new Set<string>();
+  for (const id of modsTouched(result)) {
+    const mod = library.mods.find((m) => m.id === id);
+    if (!mod?.enabled) continue;
+    const unmet = (modNeeds(library, requirementsCache, mod, settings().gamePath, all)?.needs ?? []).filter((n) => n.state === "off" || n.state === "missing");
+    if (!unmet.length) continue;
+    for (const n of unmet) if (n.state === "off" && n.family) off.add(n.family);
+    lines.push(`${mod.name} needs ${unmet.map((n) => `${n.name} (${n.state === "off" ? "off" : "not in the library"})`).join(", ")}`);
+  }
+  if (!lines.length) return { text: "", off: [] };
+  for (const l of lines) log.appendLine(`Deployed, but ${l}`);
+  return { text: ` ${lines.join("; ")}.`, off: [...off] };
+}
+
 /** "needs 2 mods": the mod's own Nexus requirements that are missing from the library or off, while it is on. */
 function needsFor(mod: ModInfo, on = mod.enabled): number {
-  return library && on && mod.source.modId ? needsCount(library, requirementsCache, mod, settings().gamePath) : 0;
+  return library && on && (mod.source.modId || mod.source.needs?.length) ? needsCount(library, requirementsCache, mod, settings().gamePath) : 0;
 }
 
 function nexusArrived(modId: number): void {

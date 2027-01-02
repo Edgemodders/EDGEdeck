@@ -20,7 +20,7 @@ import { findProjectFile, installProject, sameNameMod, type BesideHow } from "./
 import { modPageUrl } from "./nexus";
 import { vscodeSetting } from "./vscodeSettings";
 import { deployedRedmodPackages, deployRedmod, enabledRedmodPackages } from "./redmod";
-import { loadRequirements, saveRequirements, walkRequirements, walkSummary, walkText } from "./requirements";
+import { declaredNeeds, loadRequirements, saveRequirements, walkRequirements, walkSummary, walkText } from "./requirements";
 import { filesText, formatBytes, librarySize, modSize } from "./sizes";
 import { importFromVortex, listVortexMods } from "./vortex";
 
@@ -322,7 +322,16 @@ export const verbs = {
   async requirements(s: Session, id: string, version?: string): Promise<Verb> {
     const mod = s.lib.mods.find((m) => m.id === id);
     const modId = mod?.source.modId ?? (/^\d+$/.test(id) ? Number(id) : undefined);
-    if (!modId) throw new Error(mod ? `${id} has no Nexus id, so Nexus cannot say what it needs` : `no mod with id ${id}; see list (a Nexus mod id works too)`);
+    // What an EDGEmods release declares it needs from outside (#25), matched to the library.
+    const declared = mod ? declaredNeeds(s.lib, mod) : [];
+    const declaredData = declared.map((n) => ({ name: n.name, state: n.state, url: n.url, ...(n.id ? { id: n.id } : {}) }));
+    const stateWords = { on: "on", off: "in the library, off", missing: "not in the library", outside: "not checked (not a Nexus page)" } as Record<string, string>;
+    const declaredText = declared.length ? `declared needs of ${mod!.name}:\n${declared.map((n) => `  ${n.name}: ${stateWords[n.state] ?? n.state}${n.state === "missing" ? ` (${n.url})` : ""}`).join("\n")}` : "";
+    if (!modId) {
+      if (!declared.length) throw new Error(mod ? `${id} has no Nexus id, so Nexus cannot say what it needs` : `no mod with id ${id}; see list (a Nexus mod id works too)`);
+      const unmet = declared.filter((n) => n.state === "off" || n.state === "missing");
+      return { data: { id, name: mod!.name, declared: declaredData }, text: `${declaredText}\n${unmet.length ? `${mod!.name} lacks ${unmet.map((n) => n.name).join(", ")}: turn ${unmet.length === 1 ? "it" : "them"} on, or add ${unmet.length === 1 ? "it" : "them"}, then deploy.` : `${mod!.name} has everything it declares.`}` };
+    }
     const cache = loadRequirements(s.libraryRoot);
     const walk = await walkRequirements(s.lib, cache, [modId], s.game, { force: true, version });
     saveRequirements(s.libraryRoot, cache);
@@ -340,7 +349,7 @@ export const verbs = {
     };
     const tail = summary || (walk.unknown.includes(modId) ? "Nexus does not know this mod." : `${name} has everything it needs.`);
     const getHint = walk.items.some((i) => i.state === "missing") ? " Mods not in the library come from Nexus: in the EDGEdeck extension, Check requirements gets them (the frameworks from GitHub)." : "";
-    return { data, text: `${walkText(s.lib, walk)}\n${tail}${getHint}` };
+    return { data: declared.length ? { ...data, declared: declaredData } : data, text: `${walkText(s.lib, walk)}\n${tail}${getHint}${declaredText ? `\n${declaredText}` : ""}` };
   },
 
   vortex(s: Session, action: "list" | "import", staging?: string): Verb {
