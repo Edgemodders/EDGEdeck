@@ -1564,6 +1564,15 @@ console.log("undo: ok");
   console.log("platform folders: ok");
 }
 
+// Steam on Linux (#21, L3): the native and Flatpak folders, and libraryfolders.vdf's paths on each system.
+{
+  assert.deepEqual(core.linuxSteamRoots("/home/p"), ["/home/p/.local/share/Steam", "/home/p/.steam/steam", "/home/p/.steam/root", "/home/p/.var/app/com.valvesoftware.Steam/.local/share/Steam"]);
+  const vdf = `"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"D:\\\\SteamLibrary"\n\t}\n\t"1"\n\t{\n\t\t"path"\t\t"/mnt/games/SteamLibrary"\n\t}\n}\n`;
+  assert.deepEqual(core.libraryPaths(vdf, true), ["D:\\SteamLibrary", "/mnt/games/SteamLibrary"]);
+  assert.deepEqual(core.libraryPaths(`"path"\t\t"/home/p/.local/share/Steam"`, false), ["/home/p/.local/share/Steam"]);
+  console.log("steam on linux: ok");
+}
+
 // REDbridge, if a build is next to this checkout: open a mod archive and list what is inside.
 {
   const exe = core.findBridge("", root);

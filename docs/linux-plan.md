@@ -40,7 +40,9 @@ EDGEdeck is TypeScript in VS Code, which runs natively on Linux, so most of it n
 |---|---|
 | L4 | Built 2026-12-30 (81de688): `src/peVersion.ts` reads the ProductVersion from the exe's version resource; the same answer as PowerShell for 57 files on the owner's PC (the game's exe, its plugins, 7za, node), in 1 to 2 ms against about 1.9 s. PowerShell stays as the Windows fallback |
 | L2 | Begun 2026-12-30: `src/platform.ts` (`localDataHome`, `configHome`, `edgedeckDataDir`, `vscodeUserSettingsFile`); the assistants' server copy and VS Code's settings file ask it. Left: the .NET root (step 3) and Vortex's folders (L10) |
-| L1, L3, L5 to L11 | Not started |
+| L3 | Built 2027-01-02, not tried on Linux yet: `linuxSteamRoots` (native `~/.local/share/Steam`, the `~/.steam` links, Flatpak's `~/.var/app/com.valvesoftware.Steam/.local/share/Steam`; only folders with a `libraryfolders.vdf`) and `libraryPaths` in game.ts; `findGame` on Linux looks in Steam only |
+| L5 | Built 2027-01-02, not tried on Linux yet: `gameRunning` asks `pgrep -f Cyberpunk2077\.exe` |
+| L1, L6 to L11 | Not started |
 
 ## For the owner to decide
 

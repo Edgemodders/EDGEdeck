@@ -2,6 +2,7 @@
 
 import { execFile, execFileSync } from "node:child_process";
 import fs from "./fsx";
+import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
 import { peProductVersion } from "./peVersion";
@@ -17,7 +18,15 @@ export function gameExe(gamePath: string): string {
  * or delete them until it quits (a deploy then fails with EPERM). Any copy of the game counts.
  */
 export function gameRunning(): boolean {
-  if (process.platform !== "win32") return false;
+  if (process.platform !== "win32") {
+    // Under Proton the game's process carries the exe's name (#21, L5). pgrep exits 0 when something matches.
+    try {
+      execFileSync("pgrep", ["-f", "Cyberpunk2077\\.exe"], { stdio: "ignore", timeout: 5000 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
   try {
     const out = execFileSync("tasklist", ["/FI", "IMAGENAME eq Cyberpunk2077.exe", "/NH", "/FO", "CSV"], { encoding: "utf8", windowsHide: true, timeout: 5000 });
     return /cyberpunk2077\.exe/i.test(out);
@@ -64,23 +73,46 @@ function regValue(key: string, name: string): string | undefined {
 
 /** Every Steam library folder, from steamapps/libraryfolders.vdf. */
 export function steamLibraries(): string[] {
-  const roots = [regValue("HKCU\\Software\\Valve\\Steam", "SteamPath"), regValue("HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath"), "C:\\Program Files (x86)\\Steam"]
-    .filter((r): r is string => !!r)
-    .map((r) => r.replace(/\//g, "\\"));
+  const windows = process.platform === "win32";
+  const roots = windows
+    ? [regValue("HKCU\\Software\\Valve\\Steam", "SteamPath"), regValue("HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath"), "C:\\Program Files (x86)\\Steam"].filter((r): r is string => !!r).map((r) => r.replace(/\//g, "\\"))
+    : linuxSteamRoots(process.env.HOME || os.homedir());
   const libs = new Set<string>();
   for (const r of roots) {
-    libs.add(r);
     const vdf = path.join(r, "steamapps", "libraryfolders.vdf");
+    if (!windows && !fs.existsSync(vdf)) continue;
+    libs.add(r);
     if (!fs.existsSync(vdf)) continue;
-    for (const m of fs.readFileSync(vdf, "utf8").matchAll(/"path"\s+"([^"]+)"/g)) libs.add(m[1].replace(/\\\\/g, "\\"));
+    for (const p of libraryPaths(fs.readFileSync(vdf, "utf8"), windows)) libs.add(p);
   }
   return [...libs];
 }
 
+/**
+ * Where Steam lives on Linux (#21, L3): the native install (~/.local/share/Steam, with the ~/.steam links to it) and
+ * Flatpak Steam's folder, which the owner's laptop uses. Only folders with a libraryfolders.vdf count.
+ */
+export function linuxSteamRoots(home: string): string[] {
+  return [
+    path.posix.join(home, ".local", "share", "Steam"),
+    path.posix.join(home, ".steam", "steam"),
+    path.posix.join(home, ".steam", "root"),
+    path.posix.join(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+  ];
+}
+
+/** The library folders a libraryfolders.vdf names; on Windows its paths are written with doubled backslashes. */
+export function libraryPaths(vdf: string, windows = process.platform === "win32"): string[] {
+  return [...vdf.matchAll(/"path"\s+"([^"]+)"/g)].map((m) => (windows ? m[1].replace(/\\\\/g, "\\") : m[1]));
+}
+
 /** Where Cyberpunk 2077 is installed: Steam libraries, GOG, Epic, the Steam default. */
 export function findGame(): string | undefined {
+  const steam = steamLibraries().map((l) => path.join(l, "steamapps", "common", "Cyberpunk 2077"));
+  // GOG and Epic on Linux (Heroic, Lutris): later, only if asked (the owner's decision, 2026-12-30).
+  if (process.platform !== "win32") return steam.find(isGameFolder);
   const candidates = [
-    ...steamLibraries().map((l) => path.join(l, "steamapps", "common", "Cyberpunk 2077")),
+    ...steam,
     regValue("HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\1423049311", "path"),
     path.join(process.env.ProgramFiles ?? "C:\\Program Files", "Epic Games", "Cyberpunk 2077"),
     path.join(process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)", "GOG Galaxy", "Games", "Cyberpunk 2077"),
