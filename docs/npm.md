@@ -33,7 +33,7 @@ Tools:
 | `edgedeck_undo` | Take everything EDGEdeck deployed out again, putting backups back |
 | `edgedeck_changes` | Deployed files changed or missing in the game folder since |
 | `edgedeck_conflicts` | Files two enabled mods both have, and who wins |
-| `edgedeck_requirements` | What a Nexus mod needs, down every level, as Nexus lists it, and whether the library has each on, off or not at all (no Nexus key needed; changes nothing) |
+| `edgedeck_requirements` | What a Nexus mod needs, down every level, as Nexus lists it, and whether the library has each on, off or not at all; for a mod from EDGEmods, also what its release declares it needs from outside EDGEmods (no Nexus key needed; changes nothing) |
 | `edgedeck_loadout` | Save, switch to (load) or list loadouts |
 | `edgedeck_vortex` | List and import the mods Vortex has for the game (Vortex is not changed) |
 
